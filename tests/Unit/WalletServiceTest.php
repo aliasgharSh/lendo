@@ -219,10 +219,14 @@ class WalletServiceTest extends TestCase
         );
     }
 
-    //<----------------------------------------------------------------------------------------------->
+    //<------------------------------------------------------------------------------------------------------------------------>
 
     public function test_withdraw_fails_when_amount_is_zero_or_negative(): void
     {
+        $this->repositoryMock
+            ->expects($this->once())
+            ->method('findByUser')
+            ->willReturn($this->wallet);
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage("Amount must be greater than zero");
         $this->walletService->withdraw($this->user, -50, "550e8400-e29b-41d4-a716-446656840000");
@@ -230,6 +234,11 @@ class WalletServiceTest extends TestCase
     //||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
     public function test_withdraw_success(): void
     {
+        $this->repositoryMock
+            ->expects($this->once())
+            ->method('findByUser')
+            ->willReturn($this->wallet);
+
         $this->repositoryMock
             ->method('transaction')
             ->willReturnCallback(
@@ -277,6 +286,11 @@ class WalletServiceTest extends TestCase
     public function test_withdraw_fails_when_balance_is_insufficient(): void
     {
         $this->repositoryMock
+            ->expects($this->once())
+            ->method('findByUser')
+            ->willReturn($this->wallet);
+
+        $this->repositoryMock
             ->method('transaction')
             ->willReturnCallback(
                 fn($callback) => $callback()
@@ -308,6 +322,11 @@ class WalletServiceTest extends TestCase
 
     public function test_withdraw_succeeds_when_amount_equals_balance(): void
     {
+        $this->repositoryMock
+            ->expects($this->once())
+            ->method('findByUser')
+            ->willReturn($this->wallet);
+
         $this->repositoryMock
             ->method('transaction')
             ->willReturnCallback(
@@ -355,6 +374,11 @@ class WalletServiceTest extends TestCase
     //
     public function test_withdraw_does_not_duplicate_transaction(): void
     {
+        $this->repositoryMock
+            ->expects($this->once())
+            ->method('findByUser')
+            ->willReturn($this->wallet);
+
         $existing = new WalletTransaction();
         $existing->amount = 500;
         $existing->type = 'withdrawal';
@@ -395,6 +419,11 @@ class WalletServiceTest extends TestCase
 
     public function test_withdraw_throws_exception_when_idempotency_key_has_different_amount(): void
     {
+        $this->repositoryMock
+            ->expects($this->once())
+            ->method('findByUser')
+            ->willReturn($this->wallet);
+
         $existing = new WalletTransaction();
         $existing->amount = 500;
         $existing->type = 'withdrawal';
@@ -430,10 +459,14 @@ class WalletServiceTest extends TestCase
             600,
             "550e8400-e29b-41d4-a716-446656840000"
         );
-
     }
-        public function test_withdraw_throws_exception_when_idempotency_key_has_different_type(): void
+    public function test_withdraw_throws_exception_when_idempotency_key_has_different_type(): void
     {
+        $this->repositoryMock
+            ->expects($this->once())
+            ->method('findByUser')
+            ->willReturn($this->wallet);
+
         $existing = new WalletTransaction();
         $existing->amount = 500;
         $existing->type = 'deposit';
@@ -469,6 +502,20 @@ class WalletServiceTest extends TestCase
             500,
             "550e8400-e29b-41d4-a716-446656840000"
         );
+    }
+    public function test_wallet_not_exist(): void
+    {
+        $this->repositoryMock
+            ->expects($this->once())
+            ->method('findByUser')
+            ->willReturn(null);
 
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage("Insufficient balance.");
+        $this->walletService->withdraw(
+            $this->user,
+            500,
+            "550e8400-e29b-41d4-a716-446656840000"
+        );
     }
 }

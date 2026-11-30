@@ -1,0 +1,34 @@
+��
+
+  GET|HEAD  / ............................................... routes/web.php:5
+
+  POST      api/auth/login ......................... Auth\AuthController@login
+
+  POST      api/auth/logout ....................... Auth\AuthController@logout
+
+  POST      api/auth/register ................... Auth\AuthController@register
+
+  GET|HEAD  api/user ........................................ routes/api.php:8
+
+  POST      api/wallet/deposit depositdeposit ��Q% Wallet\WalletController@depos���
+
+  GET|HEAD  api/wallet/show .............. show ��Q% Wallet\WalletController@show
+
+  GET|HEAD  api/wallet/transactions transactions ��Q% Wallet\WalletController@tr���
+
+  POST      api/wallet/withdraw withdrawwithdraw ��Q% Wallet\WalletController@wi���
+
+  GET|HEAD  sanctum/csrf-cookie sanctum.csrf-cookie ��Q% Laravel\Sanctum ��Q% CsrfC���
+
+  GET|HEAD  storage/{path} storage.local ��Q% vendor/laravel/framework/src/Illum���
+
+  PUT       storage/{path} storage.local.upload ��Q% vendor/laravel/framework/sr���
+
+  GET|HEAD  up vendor/laravel/framework/src/Illuminate/Foundation/Configurati���
+
+
+
+                                                           Showing [13] routes
+
+
+
