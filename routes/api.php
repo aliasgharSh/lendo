@@ -21,7 +21,7 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
 
 Route::middleware("auth:sanctum")->prefix("wallet")->controller(WalletController::class)->group(function () {
     Route::get("/show","show")->name("show");
-    Route::post("/deposit","deposit")->name("deposit")->middleware('EnsureIdempotency');
-    Route::post("/withdraw","withdraw")->name("withdraw")->middleware('EnsureIdempotency');
+    Route::post("/deposit","deposit")->name("deposit")->middleware(['EnsureIdempotency','Throttle:1,1']);
+    Route::post("/withdraw","withdraw")->name("withdraw")->middleware(['EnsureIdempotency','Throttle:1,1']);
     Route::get("/transactions","transactions")->name("transactions");
 });

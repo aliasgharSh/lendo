@@ -11,6 +11,7 @@ use App\Repositories\WalletRepository;
 use App\Services\WalletService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
 
 class WalletController extends Controller
 {
@@ -42,22 +43,26 @@ class WalletController extends Controller
     public function withdraw(WithdrawRequest $request)
     {
         $key = $request->header('Idempotency-Key');
-        $wallet = $this->walletService->withdraw($request->user(), $request->validated('amount'),$key);
-        return $this->successResponse('Withdrawal successful.', new WalletResource($wallet));
+        try {
+            $wallet = $this->walletService->withdraw($request->user(), $request->validated('amount'), $key);
+            return $this->successResponse('Withdrawal successful.', new WalletResource($wallet));
+        } catch (RuntimeException $ex) {
+            return $this->errorResponse("Insufficient balance", 400 );
+        }
     }
 
     public function transactions(Request $request)
     {
         $wallet = $this->walletRepository->findByUser($request->user());
+
         if (!$wallet) {
-            return $this->errorResponse('Wallet not found.', 404);
+            return $this->successResponse("No transactions found.");
         }
+
         $transactions = $wallet->transactions;
-        if ($transactions->isEmpty()) {
-            return $this->errorResponse('No transactions found.', 404);
-        }
+        
         return $this->successResponse(
-            'Wallet transactions retrieved successfully.',
+            'Transactions retrieved successfully',
             WalletTransactionResource::collection($transactions)
         );
     }

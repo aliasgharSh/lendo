@@ -12,6 +12,7 @@ class WalletService
     public function __construct(
         private WalletRepository $walletRepository
     ) {}
+
     public function deposit(User $user, int $amount, string $key)
     {
         if ($amount <= 0) {
@@ -47,6 +48,10 @@ class WalletService
 
     public function withdraw(User $user, int $amount, string $key)
     {
+        $walletExisting = $this->walletRepository->findByUser($user);
+        if (! $walletExisting) {
+            throw new RuntimeException("Insufficient balance.");
+        }
         if ($amount <= 0) {
             throw new RuntimeException('Amount must be greater than zero.');
         }

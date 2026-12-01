@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class WalletTransaction extends Model
 {
+
     const  UPDATED_AT = NULL;
+    /** @use HasFactory<\Database\Factories\WalletTransactionFactory> */
+    use HasFactory;
     protected $fillable = [
         'type',
         'amount',
@@ -14,9 +18,9 @@ class WalletTransaction extends Model
         'after_balance',
         'idempotency_key'
     ];
-    
+
     protected $casts = [
-        'created_at' => 'datetime:Y/m/d H:i:s'
+        'created_at' => 'datetime:Y/m/d H:i:s',
     ];
 
     public function wallet()
