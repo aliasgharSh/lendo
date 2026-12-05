@@ -25,12 +25,13 @@ class WalletController extends Controller
     // Display the user's wallet information
     public function show(Request $request)
     {
-        $wallet = $this->walletRepository->findByUser($request->user());
+        return $request->user();
+        // $wallet = $this->walletRepository->findByUser($request->user());
 
-        return $this->successResponse(
-            'Wallet information retrieved successfully.',
-            $wallet ? new WalletResource($wallet) : ['balance' => 0]
-        );
+        // return $this->successResponse(
+        //     'Wallet information retrieved successfully.',
+        //     $wallet ? new WalletResource($wallet) : ['balance' => 0]
+        // );
     }
 
     public function deposit(DepositRequest $request)
@@ -60,7 +61,7 @@ class WalletController extends Controller
         }
 
         $transactions = $wallet->transactions;
-        
+
         return $this->successResponse(
             'Transactions retrieved successfully',
             WalletTransactionResource::collection($transactions)

@@ -11,17 +11,16 @@ Route::get('/user', function (Request $request) {
 
 
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
-    Route::post('/register', 'register');
-    Route::post('/login', 'login');
-
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::post('/logout', 'logout');
-    });
+    //Route::post('/register', 'register');
+    Route::post('/login', 'login')->middleware('Throttle:1440,1');
+    // Route::middleware('auth:sanctum')->group(function () {
+    //     Route::post('/logout', 'logout');
+    // });
 });
 
-Route::middleware("auth:sanctum")->prefix("wallet")->controller(WalletController::class)->group(function () {
-    Route::get("/show","show")->name("show");
-    Route::post("/deposit","deposit")->name("deposit")->middleware(['EnsureIdempotency','Throttle:1,1']);
-    Route::post("/withdraw","withdraw")->name("withdraw")->middleware(['EnsureIdempotency','Throttle:1,1']);
-    Route::get("/transactions","transactions")->name("transactions");
+Route::middleware(["auth:sanctum","ensure.customer"])->prefix("wallet")->controller(WalletController::class)->group(function () {
+    Route::get("/show/{uuid}","show")->name("show");
+    Route::post("/deposit/{uuid}","deposit")->name("deposit")->middleware(['EnsureIdempotency','Throttle:1,1']);
+    Route::post("/withdraw/{uuid}","withdraw")->name("withdraw")->middleware(['EnsureIdempotency','Throttle:1,1']);
+    Route::get("/transactions/{uuid}","transactions")->name("transactions");
 });
