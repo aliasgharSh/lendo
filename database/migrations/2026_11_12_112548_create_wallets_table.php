@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('wallets', function (Blueprint $table) {
             $table->id();
-            $table->foreignId("user_id")->unique()->constrained("users");
+            $table->foreignId("customer_id")->unique()->constrained("customers");
             $table->unsignedBigInteger('balance')->default(0);
             $table->timestamps();
         });

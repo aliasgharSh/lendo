@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class WalletTransaction extends Model
 {
@@ -20,10 +21,13 @@ class WalletTransaction extends Model
     ];
 
     protected $casts = [
+        'amount' => 'integer',
+        'before_balance' => 'integer',
+        'after_balance' => 'integer',
         'created_at' => 'datetime:Y/m/d H:i:s',
     ];
 
-    public function wallet()
+    public function wallet(): BelongsTo
     {
         return $this->belongsTo(Wallet::class);
     }
