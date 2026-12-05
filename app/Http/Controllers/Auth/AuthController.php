@@ -10,7 +10,7 @@ use App\Services\AuthService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-
+use Illuminate\Support\Facades\Config;
 
 class AuthController extends Controller
 {
@@ -23,22 +23,22 @@ class AuthController extends Controller
     public function register(RegisterRequest $request)
     {
         $data = $request->validated();
-        $user = $this->authService->create($data);
-        return $this->successResponse("Registration successful",new UserResource($user),Response::HTTP_CREATED);
+        $merchant = $this->authService->create($data);
+        return $this->successResponse("Registration successful", new UserResource($merchant), Response::HTTP_CREATED);
     }
 
     public function login(LoginRequest $request)
     {
         $data = $request->validated();
-        $result = $this->authService->login($data);
+        $merchant = $this->authService->login($data);
 
-        if (! $result) {
-            return $this->errorResponse("Invalid email or password",Response::HTTP_UNAUTHORIZED);
+        if (!$merchant) {
+            return $this->errorResponse('Invalid credentials', Response::HTTP_UNAUTHORIZED);
         }
 
-        return $this->successResponse(
-            "Login successful",['user' => new UserResource($result['user']),'token' => $result['token'],]
-        );
+        $token = $merchant->createToken('auth_token')->plainTextToken;
+        $ttl=Config::get('sanctum.expiration')*60;
+        return $this->successResponse('Login successful' , [$token , $ttl]);
     }
 
     // logout

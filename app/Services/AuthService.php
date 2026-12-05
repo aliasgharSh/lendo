@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\User;
+use App\Models\Merchant;
 use Illuminate\Support\Facades\Hash;
 
 class AuthService
@@ -10,28 +10,25 @@ class AuthService
     /**
      * Create a new class instance.
      */
-    public function create(array $data): User
+    public function create(array $data): Merchant
     {
-        return User::create([
+        return Merchant::create([
             "name" => $data["name"],
-            "email" => $data["email"],
+            "username" => $data["username"],
             "password" => $data["password"],
         ]);
     }
 
 
-    public function login(array $data): array|false
+    public function login(array $data): Merchant|false
     {
-        $user = User::where('email', $data['email'])->first();
+        $merchant = Merchant::where('username', $data['username'])->first();
 
-        if (!$user || !Hash::check($data['password'], $user->password)) {
+        if (!$merchant ||!$merchant->is_active ||!Hash::check($data['password'], $merchant->password))
+        {
             return false;
         }
 
-        $token = $user->createToken('auth_token')->plainTextToken;
-        return [
-            'user' => $user,
-            'token' => $token,
-        ];
+        return $merchant;
     }
 }
