@@ -11,8 +11,7 @@ Route::get('/user', function (Request $request) {
 
 
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
-    //Route::post('/register', 'register');
-    Route::post('/login', 'login')->middleware('Throttle:1440,1');
+    Route::post('/login', 'login');
     // Route::middleware('auth:sanctum')->group(function () {
     //     Route::post('/logout', 'logout');
     // });
@@ -20,7 +19,8 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
 
 Route::middleware(["auth:sanctum","ensure.customer"])->prefix("wallet")->controller(WalletController::class)->group(function () {
     Route::get("/show/{uuid}","show")->name("show");
-    Route::post("/deposit/{uuid}","deposit")->name("deposit")->middleware(['EnsureIdempotency','Throttle:1,1']);
-    Route::post("/withdraw/{uuid}","withdraw")->name("withdraw")->middleware(['EnsureIdempotency','Throttle:1,1']);
+    // چون از این به بعد کاستومر خودش درخواست نمیده باید تراتل برداشته بشه یا تغییر کنه.
+    Route::post("/deposit/{uuid}","deposit")->name("deposit")->middleware('EnsureIdempotency');
+    Route::post("/withdraw/{uuid}","withdraw")->name("withdraw")->middleware('EnsureIdempotency');
     Route::get("/transactions/{uuid}","transactions")->name("transactions");
 });
