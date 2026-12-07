@@ -2,26 +2,35 @@
 
 namespace App\Services;
 
-use App\Models\User;
 use RuntimeException;
 use App\Exceptions\IdempotencyConflictException;
+use App\Models\Merchant;
+use App\Models\Wallet;
 use App\Repositories\WalletRepository;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class WalletService
 {
     public function __construct(
         private WalletRepository $walletRepository
     ) {}
-
-    public function deposit(User $user, int $amount, string $key)
+    //-------------------------------------------------<show>-------------------------------------------------
+    public function show(Merchant $merchant, string $uuid): ?Wallet
+    {
+        $customer = $this->walletRepository->findCustomerbyMerchant($merchant, $uuid);
+        return $customer->wallet;
+    }
+    //-------------------------------------------------<deposit>-------------------------------------------------
+    public function deposit(Merchant $merchant, string $uuid, int $amount, string $key): Wallet
     {
         if ($amount <= 0) {
             throw new RuntimeException("Amount must be greater than zero");
         }
+        $customer = $this->walletRepository->findCustomerbyMerchant($merchant, $uuid);
 
-        return $this->walletRepository->transaction(function () use ($key, $user, $amount) {
+        return $this->walletRepository->transaction(function () use ($key, $customer, $amount) {
 
-            $wallet = $this->walletRepository->firstOrCreateForUser($user);
+            $wallet = $this->walletRepository->firstOrCreateForUser($customer);
 
             $wallet = $this->walletRepository->lockForUpdateWallet($wallet);
 
@@ -45,18 +54,20 @@ class WalletService
             return $wallet;
         });
     }
-
-    public function withdraw(User $user, int $amount, string $key)
+    //-------------------------------------------------------------------<withdraw>-------------------------------------------------------------------
+    public function withdraw(Merchant $merchant, string $uuid, int $amount, string $key): ?Wallet
     {
-        $walletExisting = $this->walletRepository->findByUser($user);
+        $customer = $this->walletRepository->findCustomerbyMerchant($merchant, $uuid);
+
+        $walletExisting = $this->walletRepository->findByUser($customer);
         if (! $walletExisting) {
             throw new RuntimeException("Insufficient balance.");
         }
         if ($amount <= 0) {
             throw new RuntimeException('Amount must be greater than zero.');
         }
-        return $this->walletRepository->transaction(function () use ($user, $amount, $key) {
-            $wallet = $this->walletRepository->findForUserLocked($user);
+        return $this->walletRepository->transaction(function () use ($customer, $amount, $key) {
+            $wallet = $this->walletRepository->findForUserLocked($customer);
             $existing = $this->walletRepository->findTransactionByKey($wallet, $key);
 
             if ($existing) {
@@ -77,5 +88,15 @@ class WalletService
             $this->walletRepository->createTransaction($wallet, "withdrawal", $amount, $beforeBalance, $afterBalance, $key);
             return $wallet;
         });
+    }
+    //-------------------------------------------------------------------<transactions>-------------------------------------------------------------------
+    public function transactions(Merchant $merchant, string $uuid): LengthAwarePaginator|false
+    {
+        $customer = $this->walletRepository->findCustomerbyMerchant($merchant, $uuid);
+        $wallet = $this->walletRepository->findByUser($customer);
+        if (!$wallet) {
+            return false;
+        }
+        return $wallet->transactions()->latest()->paginate(15);
     }
 }

@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
-use App\Http\Resources\UserResource;
+use App\Http\Resources\MerchantResource;
 use App\Services\AuthService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
@@ -19,14 +19,7 @@ class AuthController extends Controller
     public function __construct(
         private AuthService $authService
     ) {}
-
-    public function register(RegisterRequest $request)
-    {
-        $data = $request->validated();
-        $merchant = $this->authService->create($data);
-        return $this->successResponse("Registration successful", new UserResource($merchant), Response::HTTP_CREATED);
-    }
-
+    
     public function login(LoginRequest $request)
     {
         $data = $request->validated();

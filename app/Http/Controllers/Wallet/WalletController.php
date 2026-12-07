@@ -7,6 +7,7 @@ use App\Http\Requests\DepositRequest;
 use App\Http\Requests\WithdrawRequest;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionResource;
+use App\Models\Wallet;
 use App\Repositories\WalletRepository;
 use App\Services\WalletService;
 use App\Traits\ApiResponse;
@@ -23,45 +24,51 @@ class WalletController extends Controller
     ) {}
 
     // Display the user's wallet information
-    public function show(Request $request)
+    public function show(Request $request, $uuid)
     {
-        return $request->user();
-        // $wallet = $this->walletRepository->findByUser($request->user());
+        $merchant = $request->user();
 
-        // return $this->successResponse(
-        //     'Wallet information retrieved successfully.',
-        //     $wallet ? new WalletResource($wallet) : ['balance' => 0]
-        // );
+        $wallet = $this->walletService->show($merchant, $uuid);
+
+        return $this->successResponse(
+            'Wallet information retrieved successfully.',
+            new WalletResource($wallet)
+        );
     }
 
-    public function deposit(DepositRequest $request)
+    public function deposit(DepositRequest $request, string $uuid)
     {
+        $merchant = $request->user();
+
         $key = $request->header('Idempotency-Key');
-        $wallet = $this->walletService->deposit($request->user(), $request->validated('amount'), $key);
-        return $this->successResponse('Deposit successful.', new WalletResource($wallet));
+
+        $wallet = $this->walletService->deposit($merchant, $uuid, $request->validated('amount'), $key);
+
+        return $this->successResponse(
+            'Deposit successful.',
+            new WalletResource($wallet)
+        );
     }
 
-    public function withdraw(WithdrawRequest $request)
+    public function withdraw(WithdrawRequest $request, $uuid)
     {
+        $merchant = $request->user();
         $key = $request->header('Idempotency-Key');
         try {
-            $wallet = $this->walletService->withdraw($request->user(), $request->validated('amount'), $key);
+            $wallet = $this->walletService->withdraw($merchant, $uuid, $request->validated('amount'), $key);
             return $this->successResponse('Withdrawal successful.', new WalletResource($wallet));
         } catch (RuntimeException $ex) {
-            return $this->errorResponse("Insufficient balance", 400 );
+            return $this->errorResponse("Insufficient balance", 400);
         }
     }
 
-    public function transactions(Request $request)
+    public function transactions(Request $request, $uuid)
     {
-        $wallet = $this->walletRepository->findByUser($request->user());
-
-        if (!$wallet) {
+        $merchant=$request->user();
+        $transactions=$this->walletService->transactions($merchant,$uuid);
+        if ($transactions === false) {
             return $this->successResponse("No transactions found.");
         }
-
-        $transactions = $wallet->transactions;
-
         return $this->successResponse(
             'Transactions retrieved successfully',
             WalletTransactionResource::collection($transactions)

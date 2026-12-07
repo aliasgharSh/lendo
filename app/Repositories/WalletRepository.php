@@ -2,16 +2,21 @@
 
 namespace App\Repositories;
 
-use App\Http\Requests\DepositRequest;
+use App\Models\Customer;
+use App\Models\Merchant;
 use App\Models\User;
 use App\Models\Wallet;
 use Illuminate\Support\Facades\DB;
 
 class WalletRepository
 {
-    public function findByUser(User $user): ?Wallet
+    public function findCustomerbyMerchant(Merchant $merchant , string $uuid): Customer
     {
-        return $user->wallet;
+        return $merchant->customers()->where('uuid', $uuid)->firstOrFail();
+    }
+    public function findByUser(Customer $customer): ?Wallet
+    {
+        return $customer->wallet;
     }
 
     public function create(User $user): Wallet
@@ -20,10 +25,9 @@ class WalletRepository
             'balance' => 0,
         ]);
     }
-
-    public function firstOrCreateForUser(User $user)
+    public function firstOrCreateForUser(Customer $customer)
     {
-        return $user->wallet()->firstOrCreate([], ['balance' => 0]);
+        return $customer->wallet()->firstOrCreate([], ['balance' => 0]);
     }
 
     public function lockForUpdateWallet(Wallet $wallet)
@@ -52,12 +56,13 @@ class WalletRepository
         ]);
     }
 
-    public function findForUserLocked(User $user): Wallet
+    public function findForUserLocked(Customer $customer): Wallet
     {
-        return $user->wallet()->lockForUpdate()->firstOrFail();
+        return $customer->wallet()->lockForUpdate()->firstOrFail();
     }
 
-    public function transaction(callable $callback){
+    public function transaction(callable $callback)
+    {
         return DB::transaction($callback);
     }
 }

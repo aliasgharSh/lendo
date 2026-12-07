@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use App\Exceptions\IdempotencyConflictException;
-use App\Models\User;
+use App\Models\Merchant;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Repositories\WalletRepository;
@@ -13,20 +13,20 @@ use Tests\TestCase;
 
 class WalletServiceTest extends TestCase
 {
-    private User $user;
+    private Merchant $merchant;
     private Wallet $wallet;
     private $repositoryMock;
     private WalletService $walletService;
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = new User();
+        $this->merchant = new Merchant();
         $this->wallet = new Wallet();
         $this->wallet->balance = 1000;
         $this->repositoryMock = $this->createMock(WalletRepository::class);
         $this->walletService = new WalletService($this->repositoryMock);
     }
-    //
+    //--------------------------------------------------<deposit>--------------------------------------------------
     public function test_deposit_success(): void
     {
         $this->repositoryMock
@@ -34,6 +34,11 @@ class WalletServiceTest extends TestCase
             ->willReturnCallback(
                 fn($callback) => $callback()
             );
+
+        $this->repositoryMock
+            ->expects($this->once())
+            ->method("findCustomerbyMerchant")
+            ->willReturn($this->merchant,);
 
         $this->repositoryMock
             ->expects($this->once())
@@ -219,7 +224,7 @@ class WalletServiceTest extends TestCase
         );
     }
 
-    //<------------------------------------------------------------------------------------------------------------------------>
+    //--------------------------------------------------<withdraw>--------------------------------------------------
 
     public function test_withdraw_fails_when_amount_is_zero_or_negative(): void
     {

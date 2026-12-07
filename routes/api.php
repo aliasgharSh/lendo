@@ -17,10 +17,9 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
     // });
 });
 
-Route::middleware(["auth:sanctum","ensure.customer"])->prefix("wallet")->controller(WalletController::class)->group(function () {
-    Route::get("/show/{uuid}","show")->name("show");
-    // چون از این به بعد کاستومر خودش درخواست نمیده باید تراتل برداشته بشه یا تغییر کنه.
-    Route::post("/deposit/{uuid}","deposit")->name("deposit")->middleware('EnsureIdempotency');
-    Route::post("/withdraw/{uuid}","withdraw")->name("withdraw")->middleware('EnsureIdempotency');
-    Route::get("/transactions/{uuid}","transactions")->name("transactions");
+Route::middleware(["auth:sanctum", "ensure.customer"])->prefix("wallet")->controller(WalletController::class)->group(function () {
+    Route::get("/{uuid}", "show")->name("show");
+    Route::post("/{uuid}/deposits", "deposit")->name("deposit")->middleware('EnsureIdempotency');
+    Route::post("/{uuid}/withdrawals", "withdraw")->name("withdraw")->middleware('EnsureIdempotency');
+    Route::get("/{uuid}/transactions", "transactions")->name("transactions");
 });

@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\CustomerService;
+use App\Traits\ApiResponse;
 use Illuminate\Support\Str;
 use Closure;
 use Illuminate\Http\Request;
@@ -14,19 +16,21 @@ class EnsureCustomerExistsOrCreate
      *
      * @param  Closure(Request): (Response)  $next
      */
+    public function __construct(
+        private CustomerService $customerService
+    ) {}
     public function handle(Request $request, Closure $next): Response
     {
         $merchant = $request->user();
         $uuid = $request->route('uuid');
-        if (! Str::isUuid($uuid)) {
+        if (! $uuid || ! Str::isUuid($uuid)) {
             return response()->json([
                 'success' => false,
-                'message' => 'The UUID format is incorrect.',
+                'message' => 'Providing a valid UUID is mandatory.',
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
-        $merchant->customers()->firstOrCreate([
-            'uuid' => $uuid,
-        ]);
+        $customer = $this->customerService->findOrCreate($merchant,$uuid);
+        $request->attributes->set('customer', $customer);
 
         return $next($request);
     }
