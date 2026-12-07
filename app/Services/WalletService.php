@@ -97,6 +97,6 @@ class WalletService
         if (!$wallet) {
             return false;
         }
-        return $wallet->transactions()->latest()->paginate(15);
+        return $this->walletRepository->paginateTransactions($wallet, 15);
     }
 }
