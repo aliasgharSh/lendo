@@ -19,7 +19,7 @@ class AuthController extends Controller
     public function __construct(
         private AuthService $authService
     ) {}
-    
+
     public function login(LoginRequest $request)
     {
         $data = $request->validated();
@@ -34,12 +34,12 @@ class AuthController extends Controller
         return $this->successResponse('Login successful' , [$token , $ttl]);
     }
 
-    // logout
-    public function logout(Request $request)
-    {
-        $request->user()->currentAccessToken()->delete();
-        return response()->json([
-            'message' => 'Logged out successfully',
-        ]);
-    }
+    // // logout
+    // public function logout(Request $request)
+    // {
+    //     $request->user()->currentAccessToken()->delete();
+    //     return response()->json([
+    //         'message' => 'Logged out successfully',
+    //     ]);
+    // }
 }
