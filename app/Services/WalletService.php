@@ -8,6 +8,7 @@ use App\Models\Merchant;
 use App\Models\Wallet;
 use App\Repositories\WalletRepository;
 use Illuminate\Pagination\LengthAwarePaginator;
+use App\Enums\TransactionType;
 
 class WalletService
 {
@@ -37,7 +38,7 @@ class WalletService
             $existing = $this->walletRepository->findTransactionByKey($wallet, $key);
 
             if ($existing) {
-                if ($existing->amount !== $amount || $existing->type !== 'deposit') {
+                if ($existing->amount !== $amount || $existing->type !== TransactionType::DEPOSIT) {
                     throw new IdempotencyConflictException();
                 }
 
@@ -49,7 +50,7 @@ class WalletService
 
             $this->walletRepository->updateBalance($wallet, $afterBalance);
 
-            $this->walletRepository->createTransaction($wallet, "deposit", $amount, $beforeBalance, $afterBalance, $key);
+            $this->walletRepository->createTransaction($wallet, TransactionType::DEPOSIT, $amount, $beforeBalance, $afterBalance, $key);
 
             return $wallet;
         });
@@ -71,7 +72,7 @@ class WalletService
             $existing = $this->walletRepository->findTransactionByKey($wallet, $key);
 
             if ($existing) {
-                if ($existing->amount !== $amount || $existing->type !== 'withdrawal') {
+                if ($existing->amount !== $amount || $existing->type !== TransactionType::WITHDRAWAL) {
                     throw new IdempotencyConflictException();
                 }
                 return $wallet;
@@ -85,7 +86,7 @@ class WalletService
 
             $afterBalance = $beforeBalance - $amount;
             $this->walletRepository->updateBalance($wallet, $afterBalance);
-            $this->walletRepository->createTransaction($wallet, "withdrawal", $amount, $beforeBalance, $afterBalance, $key);
+            $this->walletRepository->createTransaction($wallet, TransactionType::WITHDRAWAL, $amount, $beforeBalance, $afterBalance, $key);
             return $wallet;
         });
     }

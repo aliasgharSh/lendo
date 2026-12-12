@@ -7,7 +7,6 @@ use App\Http\Requests\DepositRequest;
 use App\Http\Requests\WithdrawRequest;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionResource;
-use App\Models\Wallet;
 use App\Repositories\WalletRepository;
 use App\Services\WalletService;
 use App\Traits\ApiResponse;

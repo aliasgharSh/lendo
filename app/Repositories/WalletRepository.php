@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Enums\TransactionType;
 use App\Models\Customer;
 use App\Models\Merchant;
 use App\Models\User;
@@ -48,10 +49,10 @@ class WalletRepository
         return $wallet->update(['balance' => $balance,]);
     }
 
-    public function createTransaction(Wallet $wallet, string $type, int $amount, int $beforeBalance, int $afterBalance, string $key)
+    public function createTransaction(Wallet $wallet, TransactionType $type , int $amount, int $beforeBalance, int $afterBalance, string $key)
     {
         return $wallet->transactions()->create([
-            'type' => $type,
+            'type' => $type->value,
             'amount' => $amount,
             'before_balance' => $beforeBalance,
             'after_balance' => $afterBalance,
