@@ -7,70 +7,65 @@ use App\Http\Requests\DepositRequest;
 use App\Http\Requests\WithdrawRequest;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionResource;
-use App\Repositories\WalletRepository;
 use App\Services\WalletService;
 use App\Traits\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class WalletController extends Controller
 {
     use ApiResponse;
 
     public function __construct(
-        private WalletService $walletService,
-        private WalletRepository $walletRepository
+        private readonly WalletService $walletService,
     ) {}
 
-    // Display the user's wallet information
-    public function show(Request $request, $uuid)
+    public function show(Request $request, string $uuid): JsonResponse
     {
-        $merchant = $request->user();
+        $wallet = $this->walletService->show($request->user(), $uuid);
 
-        $wallet = $this->walletService->show($merchant, $uuid);
-
-        return $this->successResponse(
-            'Wallet information retrieved successfully.',
-            new WalletResource($wallet)
-        );
+        return $this->successResponse('Wallet retrieved successfully.', new WalletResource($wallet));
     }
 
-    public function deposit(DepositRequest $request, string $uuid)
+    public function deposit(DepositRequest $request, string $uuid): JsonResponse
     {
-        $merchant = $request->user();
-
-        $key = $request->header('Idempotency-Key');
-
-        $wallet = $this->walletService->deposit($merchant, $uuid, $request->validated('amount'), $key);
-
-        return $this->successResponse(
-            'Deposit successful.',
-            new WalletResource($wallet)
+        $wallet = $this->walletService->deposit(
+            merchant: $request->user(),
+            uuid: $uuid,
+            amount: (int) $request->validated('amount'),
+            idempotencyKey: $request->header('Idempotency-Key'),
         );
+
+        return $this->successResponse('Deposit processed successfully.', new WalletResource($wallet));
     }
 
-    public function withdraw(WithdrawRequest $request, $uuid)
+    public function withdraw(WithdrawRequest $request, string $uuid): JsonResponse
     {
-        $merchant = $request->user();
-        $key = $request->header('Idempotency-Key');
-        try {
-            $wallet = $this->walletService->withdraw($merchant, $uuid, $request->validated('amount'), $key);
-            return $this->successResponse('Withdrawal successful.', new WalletResource($wallet));
-        } catch (RuntimeException $ex) {
-            return $this->errorResponse("Insufficient balance", 400);
+        $wallet = $this->walletService->withdraw(
+            merchant: $request->user(),
+            uuid: $uuid,
+            amount: (int) $request->validated('amount'),
+            idempotencyKey: $request->header('Idempotency-Key'),
+        );
+
+        return $this->successResponse('Withdrawal processed successfully.', new WalletResource($wallet));
+    }
+
+    public function transactions(Request $request, string $uuid): JsonResponse
+    {
+        $transactions = $this->walletService->transactions(
+            merchant: $request->user(),
+            uuid: $uuid,
+            perPage: (int) $request->query('per_page', 15),
+        );
+
+        if ($transactions->isEmpty()) {
+            return $this->successResponse(
+                'No transaction found',
+                WalletTransactionResource::collection($transactions),
+            );
         }
-    }
 
-    public function transactions(Request $request, $uuid)
-    {
-        $merchant=$request->user();
-        $transactions=$this->walletService->transactions($merchant,$uuid);
-        if ($transactions === false) {
-            return $this->successResponse("No transactions found.");
-        }
-        return $this->successResponse(
-            'Transactions retrieved successfully',
-            WalletTransactionResource::collection($transactions)
-        );
+        return $this->successResponse(WalletTransactionResource::collection($transactions));
     }
 }

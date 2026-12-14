@@ -2,9 +2,7 @@
 
 namespace App\Exceptions;
 
-use DomainException;
-
-class IdempotencyConflictException extends DomainException
+class IdempotencyConflictException extends WalletException
 {
     public function __construct(
         string $message = 'This Idempotency-Key was already used with different parameters.'
