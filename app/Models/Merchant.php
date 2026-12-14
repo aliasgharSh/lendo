@@ -6,10 +6,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Merchant extends Authenticatable
 {
-    use HasApiTokens , HasFactory;
+    use HasApiTokens, HasFactory;
 
     protected $fillable = [
         'name',
@@ -32,5 +33,9 @@ class Merchant extends Authenticatable
     public function customers(): HasMany
     {
         return $this->hasMany(Customer::class);
+    }
+    public function FeeSetting(): HasOne
+    {
+        return $this->hasOne(MerchantFeeSetting::class);
     }
 }
