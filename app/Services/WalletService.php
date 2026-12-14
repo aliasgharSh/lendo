@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\FeeType;
 use App\Enums\TransactionType;
 use App\Exceptions\InsufficientBalanceException;
 use App\Exceptions\InvalidAmountException;
-use App\Exceptions\WalletNotFoundException;
 use App\Models\Merchant;
 use App\Models\Wallet;
 use App\Repositories\CustomerRepository;
@@ -20,7 +20,7 @@ class WalletService
         private readonly WalletRepository $walletRepository,
         private readonly WalletIdempotencyGuard $idempotencyGuard,
     ) {}
-
+    //-----------------------------------------------<show>-----------------------------------------------
     public function show(Merchant $merchant, string $uuid): Wallet
     {
         $customer = $this->customerRepository->findByMerchantAndUuid($merchant, $uuid);
@@ -59,7 +59,7 @@ class WalletService
             return $wallet;
         });
     }
-
+    //-----------------------------------------------<withdraw>-----------------------------------------------
     public function withdraw(Merchant $merchant, string $uuid, int $amount, string $idempotencyKey): Wallet
     {
         $this->assertPositiveAmount($amount);
@@ -101,8 +101,9 @@ class WalletService
             return $wallet;
         });
     }
-
-    public function transactions(Merchant $merchant,string $uuid,int $perPage = 15): LengthAwarePaginator {
+    //-----------------------------------------------<transactions>-----------------------------------------------
+    public function transactions(Merchant $merchant, string $uuid, int $perPage = 15): LengthAwarePaginator
+    {
         $customer = $this->customerRepository->findByMerchantAndUuid($merchant, $uuid);
 
         $wallet = $this->walletRepository->findForCustomer($customer);
@@ -117,11 +118,26 @@ class WalletService
 
         return $this->walletRepository->paginateTransactions($wallet, $perPage);
     }
-
+    //-----------------------------------------------<assertPositiveAmount>-----------------------------------------------
     private function assertPositiveAmount(int $amount): void
     {
         if ($amount <= 0) {
             throw new InvalidAmountException('Amount must be greater than zero.');
+        }
+    }
+    //-----------------------------------------------<FeeCalculation>-----------------------------------------------
+    private function FeeCalculation(Merchant $merchant, $amount)
+    {
+        $feeSetting = $merchant->feeSetting;
+        if ($feeSetting === null || $feeSetting->type === FeeType::FREE->value) {
+            return $amount;
+        }
+        if ($feeSetting->type === FeeType::FIXED->value) {
+            return $amount += $feeSetting->value;
+        }
+        if ($feeSetting->type === FeeType::PERCENTAGE->value) {
+            $fee = ($amount * $feeSetting->value) / 100;
+            return $amount + $fee;
         }
     }
 }

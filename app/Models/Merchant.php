@@ -34,7 +34,7 @@ class Merchant extends Authenticatable
     {
         return $this->hasMany(Customer::class);
     }
-    public function FeeSetting(): HasOne
+    public function feeSetting(): HasOne
     {
         return $this->hasOne(MerchantFeeSetting::class);
     }
