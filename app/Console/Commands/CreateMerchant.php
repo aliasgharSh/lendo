@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Events\MerchantCreated;
 use App\Models\Merchant;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
@@ -42,7 +44,10 @@ class CreateMerchant extends Command
             return self::FAILURE;
         }
 
-        $merchant = Merchant::create($validator->validated());
+        DB::transaction(function () use ($validator) {
+            $merchant = Merchant::create($validator->validated());
+            event(new MerchantCreated($merchant));
+        });
 
         $this->info('Merchant created successfully.');
 
