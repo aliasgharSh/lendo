@@ -7,12 +7,12 @@ use App\Events\MerchantCreated;
 
 class CreateMerchantFeeSettings
 {
-
     public function handle(MerchantCreated $event): void
     {
-        $event->merchant->feeSetting()->create([
+        $event->merchant->feeSettings()->create([
             'type' => FeeType::FREE->value,
             'value' => 0,
+            'is_active' => true,
         ]);
     }
 }

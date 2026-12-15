@@ -115,8 +115,8 @@ class WalletService
             }
 
             // محاسبه مبلغ کل با احتساب کارمزد
-            $totalAmount = $this->feeCalculator->Calculator(
-                $merchant->feeSetting,
+            $totalAmount = $this->feeCalculator->calculator(
+                $merchant->activeFeeSetting,
                 $amount
             );
 

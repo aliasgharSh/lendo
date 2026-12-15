@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Merchant;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class ConfigureMerchantFee extends Command
@@ -38,7 +39,11 @@ class ConfigureMerchantFee extends Command
             $validator = Validator::make(
                 ['value' => $value],
                 [
-                    'value' => ['required', 'numeric', 'min:0.01'],
+                    'value' => [
+                        'required',
+                        'numeric',
+                        'min:0.01',
+                    ],
                 ]
             );
 
@@ -48,22 +53,40 @@ class ConfigureMerchantFee extends Command
                 return self::FAILURE;
             }
 
-            $value = (float) $value;
+            if ($type === 'percentage' && $value > 100) {
+                $this->error('Percentage fee cannot be greater than 100.');
+
+                return self::FAILURE;
+            }
         }
 
-        if ($type === 'percentage' && $value > 100) {
-            $this->error('Percentage fee cannot be greater than 100.');
+        try {
+            DB::transaction(function () use ($merchant, $type, $value) {
+
+                // Lock merchant to prevent concurrent fee changes.
+                $merchant = Merchant::whereKey($merchant->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // Deactivate previous active setting.
+                $merchant->feeSettings()
+                    ->where('is_active', true)
+                    ->update(['is_active' => false]);
+
+                // Create new fee setting.
+                $merchant->feeSettings()->create([
+                    'type' => $type,
+                    'value' => $value,
+                    'is_active' => true,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            $this->error('Failed to configure merchant fee.');
+
+            report($e);
 
             return self::FAILURE;
         }
-
-        $merchant->feeSetting()->updateOrCreate(
-            ['merchant_id' => $merchant->id],
-            [
-                'type' => $type,
-                'value' => $value,
-            ]
-        );
 
         $this->info('Merchant fee setting saved successfully.');
 

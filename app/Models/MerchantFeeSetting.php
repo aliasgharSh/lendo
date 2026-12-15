@@ -9,9 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class MerchantFeeSetting extends Model
 {
     protected $fillable = [
-        'merchant_id',
         'type',
         'value',
+        'is_active',
     ];
 
     protected function casts(): array
@@ -19,6 +19,7 @@ class MerchantFeeSetting extends Model
         return [
             'type' => FeeType::class,
             'value' => 'decimal:2',
+            'is_active' => 'boolean',
         ];
     }
 

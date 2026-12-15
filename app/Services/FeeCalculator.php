@@ -11,7 +11,7 @@ use InvalidArgumentException;
 
 class FeeCalculator
 {
-    public function Calculator(MerchantFeeSetting $feeSetting, int $amount)
+    public function calculator(MerchantFeeSetting $feeSetting, int $amount): int
     {
         $strategy = match ($feeSetting->type) {
             FeeType::FREE => new  FreeFeeStrategy,
