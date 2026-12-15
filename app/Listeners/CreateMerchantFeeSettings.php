@@ -5,8 +5,6 @@ namespace App\Listeners;
 use App\Enums\FeeType;
 use App\Events\MerchantCreated;
 
-use Illuminate\Support\Facades\DB;
-
 class CreateMerchantFeeSettings
 {
 
