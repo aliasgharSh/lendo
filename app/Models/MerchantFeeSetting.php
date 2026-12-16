@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\FeeType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MerchantFeeSetting extends Model
 {
@@ -26,5 +27,10 @@ class MerchantFeeSetting extends Model
     public function merchant(): BelongsTo
     {
         return $this->belongsTo(Merchant::class);
+    }
+
+    public function walletTransactionCharges(): HasMany
+    {
+        return $this->hasMany(WalletTransactionCharge::class, 'fee_setting_id');
     }
 }

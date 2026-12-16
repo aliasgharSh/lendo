@@ -6,6 +6,7 @@ use App\Enums\TransactionType;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class WalletTransaction extends Model
 {
@@ -16,17 +17,14 @@ class WalletTransaction extends Model
     protected $fillable = [
         'type',
         'amount',
-        'fee',
         'before_balance',
         'after_balance',
         'idempotency_key',
-        'fee_setting_id'
     ];
 
     protected $casts = [
         'type' => TransactionType::class,
         'amount' => 'integer',
-        'fee' => 'integer',
         'before_balance' => 'integer',
         'after_balance' => 'integer',
         'created_at' => 'datetime:Y/m/d H:i:s',
@@ -39,5 +37,9 @@ class WalletTransaction extends Model
     public function feeSetting(): BelongsTo
     {
         return $this->belongsTo(MerchantFeeSetting::class, 'fee_setting_id');
+    }
+    public function Charges(): HasMany
+    {
+        return $this->hasMany(WalletTransactionCharge::class);
     }
 }
