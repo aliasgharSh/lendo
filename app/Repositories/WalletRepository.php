@@ -40,8 +40,6 @@ class WalletRepository
         Wallet $wallet,
         TransactionType $type,
         int $amount,
-        int $fee,
-        ?int $feeSettingId,
         int $beforeBalance,
         int $afterBalance,
         string $key
@@ -49,8 +47,6 @@ class WalletRepository
         return $wallet->transactions()->create([
             'type'            => $type,
             'amount'          => $amount,
-            'fee'             => $fee,
-            'fee_setting_id'  => $feeSettingId,
             'before_balance'  => $beforeBalance,
             'after_balance'   => $afterBalance,
             'idempotency_key' => $key,

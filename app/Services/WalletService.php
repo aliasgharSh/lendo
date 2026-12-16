@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ChargeType;
 use App\Enums\TransactionType;
 use App\Exceptions\InsufficientBalanceException;
 use App\Exceptions\InvalidAmountException;
@@ -9,6 +10,7 @@ use App\Models\Merchant;
 use App\Models\Wallet;
 use App\Repositories\CustomerRepository;
 use App\Repositories\WalletRepository;
+use App\Repositories\WalletTransactionChargeRepository;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as PaginationLengthAwarePaginator;
 
@@ -17,6 +19,7 @@ class WalletService
     public function __construct(
         private readonly CustomerRepository $customerRepository,
         private readonly WalletRepository $walletRepository,
+        private readonly WalletTransactionChargeRepository $chargeRepository,
         private readonly WalletIdempotencyGuard $idempotencyGuard,
         private readonly FeeCalculator $feeCalculator
     ) {}
@@ -70,8 +73,6 @@ class WalletService
                 wallet: $wallet,
                 type: TransactionType::DEPOSIT,
                 amount: $amount,
-                fee: 0,
-                feeSettingId: null,
                 beforeBalance: $beforeBalance,
                 afterBalance: $afterBalance,
                 key: $idempotencyKey
@@ -135,17 +136,22 @@ class WalletService
 
             $this->walletRepository->updateBalance($wallet, $afterBalance);
 
-            $this->walletRepository->createTransaction(
+            $transaction = $this->walletRepository->createTransaction(
                 wallet: $wallet,
                 type: TransactionType::WITHDRAWAL,
                 amount: $amount,                 // مبلغ درخواستی مشتری
-                fee: $fee,
-                feeSettingId: $feeSetting?->id,
                 beforeBalance: $beforeBalance,
                 afterBalance: $afterBalance,
                 key: $idempotencyKey
             );
-
+            if ($fee > 0) {
+                $this->chargeRepository->create(
+                    transaction: $transaction,
+                    type: ChargeType::FEE,
+                    amount: $fee,
+                    feeSettingId: $feeSetting->id
+                );
+            }
             return $wallet;
         });
     }
