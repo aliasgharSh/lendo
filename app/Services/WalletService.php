@@ -67,12 +67,14 @@ class WalletService
             $this->walletRepository->updateBalance($wallet, $afterBalance);
 
             $this->walletRepository->createTransaction(
-                $wallet,
-                TransactionType::DEPOSIT,
-                $amount,
-                $beforeBalance,
-                $afterBalance,
-                $idempotencyKey
+                wallet: $wallet,
+                type: TransactionType::DEPOSIT,
+                amount: $amount,
+                fee: 0,
+                feeSettingId: null,
+                beforeBalance: $beforeBalance,
+                afterBalance: $afterBalance,
+                key: $idempotencyKey
             );
 
             return $wallet;
@@ -115,10 +117,13 @@ class WalletService
             }
 
             // محاسبه مبلغ کل با احتساب کارمزد
+            $feeSetting = $merchant->activeFeeSetting;
             $totalAmount = $this->feeCalculator->calculator(
-                $merchant->activeFeeSetting,
+                $feeSetting,
                 $amount
             );
+
+            $fee = $totalAmount - $amount;
 
             $beforeBalance = $wallet->balance;
 
@@ -131,12 +136,14 @@ class WalletService
             $this->walletRepository->updateBalance($wallet, $afterBalance);
 
             $this->walletRepository->createTransaction(
-                $wallet,
-                TransactionType::WITHDRAWAL,
-                $totalAmount,
-                $beforeBalance,
-                $afterBalance,
-                $idempotencyKey
+                wallet: $wallet,
+                type: TransactionType::WITHDRAWAL,
+                amount: $amount,                 // مبلغ درخواستی مشتری
+                fee: $fee,
+                feeSettingId: $feeSetting?->id,
+                beforeBalance: $beforeBalance,
+                afterBalance: $afterBalance,
+                key: $idempotencyKey
             );
 
             return $wallet;
