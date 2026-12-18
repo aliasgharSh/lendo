@@ -66,6 +66,9 @@ class WalletController extends Controller
             );
         }
 
-        return $this->successResponse(WalletTransactionResource::collection($transactions));
+        return $this->successResponse(
+            'Transactions retrieved successfully.',
+            WalletTransactionResource::collection($transactions),
+        );
     }
 }

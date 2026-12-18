@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ChargeType;
+use App\Enums\FeeType;
 use App\Enums\TransactionType;
 use App\Models\Customer;
 use Tests\TestCase;
 use App\Models\Merchant;
+use App\Models\MerchantFeeSetting;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use Illuminate\Support\Str;
@@ -26,11 +29,20 @@ class WalletControllerTest extends TestCase
         $uuid = '550e8400-e29b-41d4-a716-446655440000';
         $this->actingAs($merchant, 'sanctum');
 
-        $this->postJson(
+        // Act
+        $response = $this->postJson(
             route('deposit', ['uuid' => $uuid]),
             ['amount' => 50000],
             ['Idempotency-Key' => '550e8400-e29b-41d4-a716-446655440001']
-        )->assertOk();
+        );
+
+        // Assert
+        $response->assertOk();
+
+        $response->assertJson([
+            'success' => true,
+            'message' => 'Deposit processed successfully.',
+        ]);
 
         $this->assertDatabaseHas('customers', [
             'merchant_id' => $merchant->id,
@@ -68,7 +80,6 @@ class WalletControllerTest extends TestCase
 
         $this->actingAs($merchant, 'sanctum');
 
-
         $this->postJson(
             route('deposit', ['uuid' => $uuid]),
             ['amount' => 50000],
@@ -89,7 +100,7 @@ class WalletControllerTest extends TestCase
         ]);
 
         $this->assertDatabaseHas('wallet_transactions', [
-            'type' => 'deposit',
+            'type' => TransactionType::DEPOSIT->value,
             'amount' => 50000,
             'before_balance' => 0,
             'after_balance' => 50000,
@@ -114,12 +125,19 @@ class WalletControllerTest extends TestCase
 
         $this->actingAs($merchant, 'sanctum');
 
-
-        $this->postJson(
+        $response = $this->postJson(
             route('deposit', ['uuid' => $uuid]),
             ['amount' => 50000],
             ['Idempotency-Key' => '550e8400-e29b-41d4-a716-446655440003']
-        )->assertOk();
+        );
+
+        $response->assertOk();
+
+        $response->assertJson([
+            'data' => [
+                'balance' => 60000,
+            ],
+        ]);
 
         $this->assertDatabaseCount('wallets', $walletCount);
 
@@ -137,7 +155,7 @@ class WalletControllerTest extends TestCase
 
         $this->assertDatabaseHas('wallet_transactions', [
             'wallet_id' => $wallet->id,
-            'type' => 'deposit',
+            'type' => TransactionType::DEPOSIT->value,
             'amount' => 50000,
             'before_balance' => 10000,
             'after_balance' => 60000,
@@ -162,6 +180,8 @@ class WalletControllerTest extends TestCase
             'success' => false,
             'message' => 'A valid Idempotency-Key header (UUID) is required.',
         ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 0);
     }
 
     //5:A merchant cannot submit a request without logging in.
@@ -172,7 +192,6 @@ class WalletControllerTest extends TestCase
             ['amount' => 50000],
             ['Idempotency-Key' => '550e8400-e29b-41d4-a716-446655440001']
         );
-
 
         $response->assertStatus(Response::HTTP_UNAUTHORIZED); //401
         $response->assertJson([
@@ -269,8 +288,197 @@ class WalletControllerTest extends TestCase
         $this->assertDatabaseHas('wallet_transactions', [
             'wallet_id' => $customerY->wallet->id,
             'amount' => 5000,
-            'type' => 'deposit',
+            'type' => TransactionType::DEPOSIT->value,
         ]);
+    }
+
+    //8:A deposit with zero amount must be rejected.
+    public function test_deposit_fails_when_amount_is_zero(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $this->actingAs($merchant, 'sanctum');
+
+        // Act
+        $response = $this->postJson(
+            route('deposit', ['uuid' => $uuid]),
+            ['amount' => 0],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        // Assert
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->assertDatabaseCount('wallets', 0);
+        $this->assertDatabaseCount('wallet_transactions', 0);
+    }
+
+    //9:A deposit with negative amount must be rejected.
+    public function test_deposit_fails_when_amount_is_negative(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $this->actingAs($merchant, 'sanctum');
+
+        $response = $this->postJson(
+            route('deposit', ['uuid' => $uuid]),
+            ['amount' => -5000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->assertDatabaseCount('wallets', 0);
+        $this->assertDatabaseCount('wallet_transactions', 0);
+    }
+
+    //10:A deposit without amount must be rejected.
+    public function test_deposit_fails_when_amount_is_missing(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $this->actingAs($merchant, 'sanctum');
+
+        $response = $this->postJson(
+            route('deposit', ['uuid' => $uuid]),
+            [],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->assertDatabaseCount('wallet_transactions', 0);
+    }
+
+    //11:The idempotency key must be a valid UUID.
+    public function test_deposit_fails_when_idempotency_key_is_not_a_uuid(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $this->actingAs($merchant, 'sanctum');
+
+        $response = $this->postJson(
+            route('deposit', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => 'not-a-uuid']
+        );
+
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $response->assertJson([
+            'success' => false,
+            'message' => 'A valid Idempotency-Key header (UUID) is required.',
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 0);
+    }
+
+    //12:Using the same idempotency key with a different amount is a conflict and must not change the balance.
+    public function test_deposit_with_same_idempotency_key_and_different_amount_is_rejected(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $idempotencyKey = (string) Str::uuid();
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $this->postJson(
+            route('deposit', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => $idempotencyKey]
+        )->assertOk();
+
+        // Act
+        $response = $this->postJson(
+            route('deposit', ['uuid' => $uuid]),
+            ['amount' => 70000],
+            ['Idempotency-Key' => $idempotencyKey]
+        );
+
+        // Assert
+        $response->assertStatus(Response::HTTP_CONFLICT); // اگر Handler کد دیگری برمی‌گرداند همین‌جا عوض کن
+
+        $customer = $merchant->customers()
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+
+        $this->assertDatabaseHas('wallets', [
+            'customer_id' => $customer->id,
+            'balance' => 50000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 1);
+    }
+
+    //13:A deposit key cannot be reused for a withdrawal.
+    public function test_deposit_idempotency_key_cannot_be_used_for_withdraw(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $idempotencyKey = (string) Str::uuid();
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $this->postJson(
+            route('deposit', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => $idempotencyKey]
+        )->assertOk();
+
+        $response = $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => $idempotencyKey]
+        );
+
+        $response->assertStatus(Response::HTTP_CONFLICT);
+
+        $customer = $merchant->customers()
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+
+        $this->assertDatabaseHas('wallets', [
+            'customer_id' => $customer->id,
+            'balance' => 50000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 1);
+    }
+
+    //14:A deposit never has a fee, even if the merchant has an active fee setting.
+    public function test_deposit_does_not_charge_fee(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        MerchantFeeSetting::forceCreate([
+            'merchant_id' => $merchant->id,
+            'type' => FeeType::FIXED,
+            'value' => 500,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        // Act
+        $response = $this->postJson(
+            route('deposit', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        // Assert
+        $response->assertOk();
+
+        $response->assertJson([
+            'data' => [
+                'balance' => 50000,
+            ],
+        ]);
+
+        $this->assertDatabaseCount('wallet_transaction_charges', 0);
     }
 
     //-----------------------------------------------------<show>-----------------------------------------------------
@@ -294,7 +502,7 @@ class WalletControllerTest extends TestCase
 
         $response->assertJson([
             'success' => true,
-            'message' => 'Wallet information retrieved successfully.',
+            'message' => 'Wallet retrieved successfully.',
             'data' => [
                 'balance' => 0,
             ],
@@ -345,7 +553,7 @@ class WalletControllerTest extends TestCase
 
         $response->assertJson([
             'success' => true,
-            'message' => 'Wallet information retrieved successfully.',
+            'message' => 'Wallet retrieved successfully.',
             'data' => [
                 'balance' => 100000,
             ],
@@ -402,7 +610,7 @@ class WalletControllerTest extends TestCase
 
         $response->assertJson([
             'success' => true,
-            'message' => 'Wallet information retrieved successfully.',
+            'message' => 'Wallet retrieved successfully.',
             'data' => [
                 'balance' => 0,
             ],
@@ -459,6 +667,14 @@ class WalletControllerTest extends TestCase
         // Assert
         $response->assertOk();
 
+        $response->assertJson([
+            'success' => true,
+            'message' => 'Withdrawal processed successfully.',
+            'data' => [
+                'balance' => 50000,
+            ],
+        ]);
+
         $this->assertDatabaseHas('wallets', [
             'id' => $wallet->id,
             'customer_id' => $customer->id,
@@ -467,12 +683,15 @@ class WalletControllerTest extends TestCase
 
         $this->assertDatabaseHas('wallet_transactions', [
             'wallet_id' => $wallet->id,
-            'type' => 'withdrawal',
+            'type' => TransactionType::WITHDRAWAL->value,
             'amount' => 50000,
             'before_balance' => 100000,
             'after_balance' => 50000,
             'idempotency_key' => '550e8400-e29b-41d4-a716-446655440000',
         ]);
+
+        // مرچنت کارمزد ندارد
+        $this->assertDatabaseCount('wallet_transaction_charges', 0);
     }
 
     //2:
@@ -541,11 +760,11 @@ class WalletControllerTest extends TestCase
         );
 
         // Assert
-        $response->assertStatus(Response::HTTP_BAD_REQUEST);
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $response->assertJson([
             'success' => false,
-            'message' => 'Insufficient balance',
+            'message' => 'Insufficient balance.',
         ]);
 
         $this->assertDatabaseHas('wallets', [
@@ -556,7 +775,7 @@ class WalletControllerTest extends TestCase
 
         $this->assertDatabaseMissing('wallet_transactions', [
             'wallet_id' => $wallet->id,
-            'type' => 'withdrawal',
+            'type' => TransactionType::WITHDRAWAL->value,
         ]);
     }
 
@@ -589,7 +808,7 @@ class WalletControllerTest extends TestCase
         );
 
         // برداشت نباید موفق باشد.
-        $response->assertStatus(Response::HTTP_BAD_REQUEST);
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
 
         // The balance of the Beniix customer's wallet must not change.
         $this->assertDatabaseHas('wallets', [
@@ -612,6 +831,621 @@ class WalletControllerTest extends TestCase
         $this->assertDatabaseCount('wallet_transactions', 0);
     }
 
+    //6:A withdraw with zero amount must be rejected.
+    public function test_withdraw_fails_when_amount_is_zero(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 10000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        // Act
+        $response = $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 0],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        // Assert
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 10000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 0);
+    }
+
+    //7:A withdraw with negative amount must be rejected.
+    public function test_withdraw_fails_when_amount_is_negative(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 10000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $response = $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => -5000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 10000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 0);
+    }
+
+    //8:The merchant can withdraw the entire balance.
+    public function test_merchant_can_withdraw_entire_balance(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 10000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        // Act
+        $response = $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 10000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        // Assert
+        $response->assertOk();
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 0,
+        ]);
+
+        $this->assertDatabaseHas('wallet_transactions', [
+            'wallet_id' => $wallet->id,
+            'type' => TransactionType::WITHDRAWAL->value,
+            'amount' => 10000,
+            'before_balance' => 10000,
+            'after_balance' => 0,
+        ]);
+    }
+
+    //9:The customer exists but has no wallet yet, so the withdraw fails and no wallet is created.
+    public function test_withdraw_fails_when_customer_has_no_wallet(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        // Act
+        $response = $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 100],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        // Assert
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $response->assertJson([
+            'success' => false,
+            'message' => 'Insufficient balance.',
+        ]);
+
+        $this->assertDatabaseMissing('wallets', [
+            'customer_id' => $customer->id,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 0);
+    }
+
+    //10:A duplicate request should not decrease the balance again.
+    public function test_duplicate_withdraw_request_does_not_decrease_balance_twice(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $idempotencyKey = (string) Str::uuid();
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 100000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $payload = ['amount' => 30000];
+        $headers = ['Idempotency-Key' => $idempotencyKey];
+
+        // Act
+        $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            $payload,
+            $headers
+        )->assertOk();
+
+        $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            $payload,
+            $headers
+        )->assertOk();
+
+        // Assert
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 70000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 1);
+    }
+
+    //11:Using the same idempotency key with a different amount is a conflict.
+    public function test_withdraw_with_same_idempotency_key_and_different_amount_is_rejected(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $idempotencyKey = (string) Str::uuid();
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 100000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 30000],
+            ['Idempotency-Key' => $idempotencyKey]
+        )->assertOk();
+
+        $response = $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 40000],
+            ['Idempotency-Key' => $idempotencyKey]
+        );
+
+        $response->assertStatus(Response::HTTP_CONFLICT);
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 70000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 1);
+    }
+
+    //-----------------------------------------------------<withdraw with fee>-----------------------------------------------------
+
+    //1:Fixed fee: amount + fee is deducted, the transaction keeps the requested amount and the fee is saved as a separate charge.
+    public function test_withdraw_with_fixed_fee_deducts_amount_plus_fee_and_records_charge(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $idempotencyKey = '550e8400-e29b-41d4-a716-446655440005';
+
+        $feeSetting = MerchantFeeSetting::forceCreate([
+            'merchant_id' => $merchant->id,
+            'type' => FeeType::FIXED,
+            'value' => 500,
+            'is_active' => true,
+        ]);
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 100000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        // Act
+        $response = $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => $idempotencyKey]
+        );
+
+        // Assert
+        $response->assertOk();
+
+        $response->assertJson([
+            'data' => [
+                'balance' => 49500,
+            ],
+        ]);
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 49500,
+        ]);
+
+        $this->assertDatabaseHas('wallet_transactions', [
+            'wallet_id' => $wallet->id,
+            'type' => TransactionType::WITHDRAWAL->value,
+            'amount' => 50000, // مبلغ درخواستی مشتری
+            'before_balance' => 100000,
+            'after_balance' => 49500,
+            'idempotency_key' => $idempotencyKey,
+        ]);
+
+        $transaction = WalletTransaction::where('idempotency_key', $idempotencyKey)->firstOrFail();
+
+        $this->assertDatabaseCount('wallet_transaction_charges', 1);
+
+        $this->assertDatabaseHas('wallet_transaction_charges', [
+            'wallet_transaction_id' => $transaction->id,
+            'type' => ChargeType::FEE->value,
+            'amount' => 500,
+            'fee_setting_id' => $feeSetting->id,
+        ]);
+    }
+
+    //2:Percentage fee: 2% of 50000 is 1000.
+    public function test_withdraw_with_percentage_fee_deducts_amount_plus_fee(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        MerchantFeeSetting::forceCreate([
+            'merchant_id' => $merchant->id,
+            'type' => FeeType::PERCENTAGE,
+            'value' => 2,
+            'is_active' => true,
+        ]);
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 100000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $response = $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        $response->assertOk();
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 49000,
+        ]);
+
+        $this->assertDatabaseHas('wallet_transaction_charges', [
+            'type' => ChargeType::FEE->value,
+            'amount' => 1000,
+        ]);
+    }
+
+    //3:A fee setting of type free does not charge anything.
+    public function test_withdraw_with_free_fee_type_does_not_charge_fee(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        MerchantFeeSetting::forceCreate([
+            'merchant_id' => $merchant->id,
+            'type' => FeeType::FREE,
+            'value' => 500,
+            'is_active' => true,
+        ]);
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 100000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        )->assertOk();
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 50000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transaction_charges', 0);
+    }
+
+    //4:An inactive fee setting is ignored.
+    public function test_withdraw_ignores_inactive_fee_setting(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        MerchantFeeSetting::forceCreate([
+            'merchant_id' => $merchant->id,
+            'type' => FeeType::FIXED,
+            'value' => 500,
+            'is_active' => false,
+        ]);
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 100000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        )->assertOk();
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 50000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transaction_charges', 0);
+    }
+
+    //5:The balance covers the amount but not amount + fee.
+    public function test_withdraw_fails_when_balance_does_not_cover_amount_plus_fee(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        MerchantFeeSetting::forceCreate([
+            'merchant_id' => $merchant->id,
+            'type' => FeeType::FIXED,
+            'value' => 500,
+            'is_active' => true,
+        ]);
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 50000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        // Act
+        $response = $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        );
+
+        // Assert
+        $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $response->assertJson([
+            'success' => false,
+            'message' => 'Insufficient balance.',
+        ]);
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 50000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 0);
+        $this->assertDatabaseCount('wallet_transaction_charges', 0);
+    }
+
+    //6:amount + fee is exactly equal to the balance.
+    public function test_withdraw_succeeds_when_amount_plus_fee_equals_balance(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        MerchantFeeSetting::forceCreate([
+            'merchant_id' => $merchant->id,
+            'type' => FeeType::FIXED,
+            'value' => 500,
+            'is_active' => true,
+        ]);
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 50500,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        )->assertOk();
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 0,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transaction_charges', 1);
+    }
+
+    //7:A duplicate request should not charge the fee twice.
+    public function test_duplicate_withdraw_request_with_fee_charges_only_once(): void
+    {
+        // Arrange
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+        $idempotencyKey = (string) Str::uuid();
+
+        MerchantFeeSetting::forceCreate([
+            'merchant_id' => $merchant->id,
+            'type' => FeeType::FIXED,
+            'value' => 500,
+            'is_active' => true,
+        ]);
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 100000,
+        ]);
+
+        $this->actingAs($merchant, 'sanctum');
+
+        $payload = ['amount' => 30000];
+        $headers = ['Idempotency-Key' => $idempotencyKey];
+
+        // Act
+        $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            $payload,
+            $headers
+        )->assertOk();
+
+        $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            $payload,
+            $headers
+        )->assertOk();
+
+        // Assert
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 69500,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transactions', 1);
+        $this->assertDatabaseCount('wallet_transaction_charges', 1);
+    }
+
+    //8:The fee setting of another merchant must not be applied.
+    public function test_fee_setting_of_another_merchant_is_not_applied(): void
+    {
+        // Arrange
+        $beniix = Merchant::factory()->create();
+        $lendo = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        // فقط beniix کارمزد دارد
+        MerchantFeeSetting::forceCreate([
+            'merchant_id' => $beniix->id,
+            'type' => FeeType::FIXED,
+            'value' => 500,
+            'is_active' => true,
+        ]);
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $lendo->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 100000,
+        ]);
+
+        $this->actingAs($lendo, 'sanctum');
+
+        // Act
+        $this->postJson(
+            route('withdraw', ['uuid' => $uuid]),
+            ['amount' => 50000],
+            ['Idempotency-Key' => (string) Str::uuid()]
+        )->assertOk();
+
+        // Assert
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'balance' => 50000,
+        ]);
+
+        $this->assertDatabaseCount('wallet_transaction_charges', 0);
+    }
+
     //<--------------------------------------------transactions-------------------------------------------->
 
     // 1: Merchant can view transactions when customer has no wallet
@@ -631,7 +1465,7 @@ class WalletControllerTest extends TestCase
 
         $response->assertJson([
             'success' => true,
-            'message' => 'No transactions found.',
+            'message' => 'No transaction found',
         ]);
 
         // Customer توسط middleware ساخته می‌شود، اما Wallet نباید ساخته شود.
@@ -648,7 +1482,6 @@ class WalletControllerTest extends TestCase
             'customer_id' => $customer->id,
         ]);
     }
-
 
     // 2: The merchant can view customer transactions.
     public function test_merchant_can_see_customer_wallet_transactions(): void
@@ -669,7 +1502,7 @@ class WalletControllerTest extends TestCase
 
         $transaction = WalletTransaction::factory()->create([
             'wallet_id' => $wallet->id,
-            'type' => 'deposit',
+            'type' => TransactionType::DEPOSIT->value,
             'amount' => 1000,
             'before_balance' => 0,
             'after_balance' => 1000,
@@ -682,7 +1515,7 @@ class WalletControllerTest extends TestCase
 
         $response->assertJson([
             'success' => true,
-            'message' => 'Transactions retrieved successfully',
+            'message' => 'Transactions retrieved successfully.',
             'data' => [
                 [
                     'type' => 'deposit',
@@ -694,7 +1527,6 @@ class WalletControllerTest extends TestCase
             ],
         ]);
     }
-
 
     // 3: Guest cannot view transactions
     public function test_guest_cannot_view_transactions(): void
@@ -735,7 +1567,7 @@ class WalletControllerTest extends TestCase
         // ثبت تراکنش برای کیف پول مرچنت اول
         WalletTransaction::factory()->create([
             'wallet_id' => $wallet->id,
-            'type' => 'deposit',
+            'type' => TransactionType::DEPOSIT->value,
             'amount' => 1000,
             'before_balance' => 0,
             'after_balance' => 1000,
@@ -749,7 +1581,7 @@ class WalletControllerTest extends TestCase
 
         $response->assertJson([
             'success' => true,
-            'message' => 'No transactions found.',
+            'message' => 'No transaction found',
         ]);
 
         // مشتری جداگانه برای مرچنت دوم ساخته شده است
@@ -770,8 +1602,101 @@ class WalletControllerTest extends TestCase
         // تراکنش مرچنت اول همچنان وجود دارد
         $this->assertDatabaseHas('wallet_transactions', [
             'wallet_id' => $wallet->id,
-            'type' => 'deposit',
+            'type' => TransactionType::DEPOSIT->value,
             'amount' => 1000,
         ]);
+    }
+
+    //5:By default 15 transactions are returned per page.
+    public function test_transactions_returns_15_items_per_page_by_default(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 1000,
+        ]);
+
+        WalletTransaction::factory()->count(20)->create([
+            'wallet_id' => $wallet->id,
+        ]);
+
+        $response = $this->actingAs($merchant, 'sanctum')
+            ->getJson(route('transactions', ['uuid' => $uuid]));
+
+        $response->assertOk();
+
+        $response->assertJsonCount(15, 'data');
+    }
+
+    //6:per_page changes the number of items in each page.
+    public function test_transactions_respects_per_page_query(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 1000,
+        ]);
+
+        WalletTransaction::factory()->count(20)->create([
+            'wallet_id' => $wallet->id,
+        ]);
+
+        $response = $this->actingAs($merchant, 'sanctum')
+            ->getJson(route('transactions', ['uuid' => $uuid, 'per_page' => 5]));
+
+        $response->assertOk();
+
+        $response->assertJsonCount(5, 'data');
+    }
+
+    //7:The newest transaction comes first.
+    public function test_transactions_are_returned_newest_first(): void
+    {
+        $merchant = Merchant::factory()->create();
+        $uuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        $customer = Customer::factory()->create([
+            'merchant_id' => $merchant->id,
+            'uuid' => $uuid,
+        ]);
+
+        $wallet = Wallet::factory()->create([
+            'customer_id' => $customer->id,
+            'balance' => 1000,
+        ]);
+
+        WalletTransaction::factory()->create([
+            'wallet_id' => $wallet->id,
+            'amount' => 111,
+            'created_at' => now()->subDay(),
+        ]);
+
+        WalletTransaction::factory()->create([
+            'wallet_id' => $wallet->id,
+            'amount' => 222,
+            'created_at' => now(),
+        ]);
+
+        $response = $this->actingAs($merchant, 'sanctum')
+            ->getJson(route('transactions', ['uuid' => $uuid]));
+
+        $response->assertOk();
+
+        $response->assertJsonPath('data.0.amount', 222);
+        $response->assertJsonPath('data.1.amount', 111);
     }
 }
