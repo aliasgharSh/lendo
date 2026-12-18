@@ -24,7 +24,7 @@ class WalletController extends Controller
     {
         $wallet = $this->walletService->show($request->user(), $uuid);
 
-        return $this->successResponse('Wallet retrieved successfully.', new WalletResource($wallet));
+        return $this->successResponse('Wallet information retrieved successfully.', new WalletResource($wallet));
     }
 
     public function deposit(DepositRequest $request, string $uuid): JsonResponse
@@ -61,11 +61,14 @@ class WalletController extends Controller
 
         if ($transactions->isEmpty()) {
             return $this->successResponse(
-                'No transaction found',
+                'No transactions found.',
                 WalletTransactionResource::collection($transactions),
             );
         }
 
-        return $this->successResponse(WalletTransactionResource::collection($transactions));
+        return $this->successResponse(
+            'Transactions retrieved successfully',
+            WalletTransactionResource::collection($transactions)
+        );
     }
 }

@@ -1,6 +1,8 @@
 <?php
 
+use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientBalanceException;
+use App\Exceptions\InvalidAmountException;
 use App\Exceptions\WalletException;
 use App\Http\Middleware\EnsureCustomerExistsOrCreate;
 use App\Http\Middleware\EnsureIdempotency;
@@ -25,20 +27,29 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function ($exceptions) {
 
-        $exceptions->render(function (
-            InsufficientBalanceException $e,
-            Request $request
-        ) {
+        $exceptions->render(function (IdempotencyConflictException $e, Request $request) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 409);
+        });
+
+        $exceptions->render(function (InsufficientBalanceException $e, Request $request) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 400);
+        });
+
+        $exceptions->render(function (InvalidAmountException $e, Request $request) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
             ], 422);
         });
 
-        $exceptions->render(function (
-            WalletException $e,
-            Request $request
-        ) {
+        // fallback برای بقیه exceptionهای کیف پول، همیشه آخر
+        $exceptions->render(function (WalletException $e, Request $request) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
