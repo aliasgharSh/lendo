@@ -11,12 +11,9 @@ class Wallet extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'balance',
-    ];
-
     protected $casts = [
-        'created_at' => 'datetime:Y/m/d H:i:s'
+        'balance' => 'integer',
+        'created_at' => 'datetime:Y/m/d H:i:s',
     ];
 
     public function customer(): BelongsTo

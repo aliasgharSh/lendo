@@ -6,19 +6,20 @@ use App\Enums\TransactionType;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class WalletTransaction extends Model
 {
-
-    const  UPDATED_AT = NULL;
-    /** @use HasFactory<\Database\Factories\WalletTransactionFactory> */
     use HasFactory;
+
+    const UPDATED_AT = null;
+
     protected $fillable = [
         'type',
         'amount',
         'before_balance',
         'after_balance',
-        'idempotency_key'
+        'idempotency_key',
     ];
 
     protected $casts = [
@@ -32,5 +33,10 @@ class WalletTransaction extends Model
     public function wallet(): BelongsTo
     {
         return $this->belongsTo(Wallet::class);
+    }
+
+    public function charges(): HasMany
+    {
+        return $this->hasMany(WalletTransactionCharge::class);
     }
 }

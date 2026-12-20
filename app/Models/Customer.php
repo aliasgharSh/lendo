@@ -11,9 +11,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Customer extends Model
 {
     use HasFactory;
+
     protected $fillable = [
         'uuid',
     ];
+
     public function merchant(): BelongsTo
     {
         return $this->belongsTo(Merchant::class);
