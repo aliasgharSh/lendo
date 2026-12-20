@@ -14,9 +14,9 @@ return new class extends Migration
         Schema::create('merchant_fee_settings', function (Blueprint $table) {
             $table->id();
             $table->foreignId('merchant_id')->constrained('merchants');
-            $table->string('operation');
+            $table->enum('operation',['deposit','withdrawal']);
             $table->enum('type', ['fixed', 'percentage']);
-            $table->unsignedBigInteger('value')->default(0);
+            $table->decimal('value', 15, 2)->default(0);
             $table->boolean('is_active')->default(true);
             $table->unsignedTinyInteger('active_flag')->nullable()->storedAs('CASE WHEN is_active THEN 1 END');
             $table->timestamps();

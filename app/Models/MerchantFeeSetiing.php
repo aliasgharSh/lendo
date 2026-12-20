@@ -22,7 +22,7 @@ class MerchantFeeSetting extends Model
         return [
             'operation' => TransactionType::class,
             'type' => FeeType::class,
-            'value' => 'integer',
+            'value' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }
