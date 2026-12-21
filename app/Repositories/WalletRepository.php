@@ -53,9 +53,11 @@ class WalletRepository
         ]);
     }
 
-    public function paginateTransactions(Wallet $wallet, int $perPage = 15): LengthAwarePaginator
-    {
-        return $wallet->transactions()->latest()->paginate($perPage);
+    public function paginateTransactions(Wallet $wallet,int $perPage = 15): LengthAwarePaginator {
+        return $wallet->transactions()
+            ->with('charges')
+            ->latest()
+            ->paginate($perPage);
     }
 
     public function transaction(callable $callback)

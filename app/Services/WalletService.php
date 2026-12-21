@@ -172,11 +172,8 @@ class WalletService
 
     //-----------------------------------------------<transactions>-----------------------------------------------
 
-    public function transactions(
-        Merchant $merchant,
-        string $uuid,
-        int $perPage = 15
-    ): LengthAwarePaginator {
+    public function transactions(Merchant $merchant,string $uuid,int $perPage = 15): LengthAwarePaginator
+    {
         $customer = $this->customerRepository->findByMerchantAndUuid($merchant, $uuid);
 
         $wallet = $this->walletRepository->findForCustomer($customer);

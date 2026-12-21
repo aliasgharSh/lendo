@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\DepositRequest;
 use App\Http\Requests\WithdrawRequest;
 use App\Http\Resources\WalletResource;
-use App\Http\Resources\WalletTransactionCharge;
 use App\Http\Resources\WalletTransactionResource;
 use App\Http\Resources\WithdrawalResource;
 use App\Services\WalletService;
@@ -68,6 +67,6 @@ class WalletController extends Controller
             );
         }
 
-        return $this->successResponse(WalletTransactionResource::collection($transactions));
+        return $this->successResponse("A customer's transactions",WalletTransactionResource::collection($transactions));
     }
 }
