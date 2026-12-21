@@ -19,7 +19,7 @@ return new class extends Migration
             $table->decimal('value', 15, 2)->default(0);
             $table->boolean('is_active')->default(true);
             $table->unsignedTinyInteger('active_flag')->nullable()->storedAs('CASE WHEN is_active THEN 1 END');
-            $table->timestamps();
+            $table->timestamp("created_at");
             $table->unique(['merchant_id', 'operation', 'active_flag']);
         });
     }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\DTOs\WithdrawalResult;
 use App\Enums\ChargeType;
 use App\Enums\TransactionType;
 use App\Exceptions\InsufficientBalanceException;
@@ -83,7 +84,7 @@ class WalletService
     }
 
     //-----------------------------------------------<withdraw>-----------------------------------------------
-    public function withdraw(Merchant $merchant,string $uuid,int $amount,string $idempotencyKey): Wallet
+    public function withdraw(Merchant $merchant, string $uuid, int $amount, string $idempotencyKey): WithdrawalResult
     {
         $this->assertPositiveAmount($amount);
 
@@ -109,7 +110,20 @@ class WalletService
                 $amount,
                 TransactionType::WITHDRAWAL
             )) {
-                return $wallet;
+                // باید تراکنش قبلی و کارمزد ثبت‌شده آن بازیابی شود.
+                $previousTransaction = $this->walletRepository
+                    ->findTransactionByIdempotencyKey($wallet, $idempotencyKey);
+
+                $previousFee = $previousTransaction->charges()
+                    ->where('type', ChargeType::Fee)
+                    ->sum('amount');
+
+                return new WithdrawalResult(
+                    wallet: $wallet,
+                    requestedAmount: (int) $previousTransaction->amount,
+                    fee: (int) $previousFee,
+                    remainingBalance: (int) $previousTransaction->after_balance,
+                );
             }
 
             // تنظیم کارمزد مخصوص withdrawal همین merchant
@@ -147,7 +161,12 @@ class WalletService
                 );
             }
 
-            return $wallet;
+            return new WithdrawalResult(
+                wallet: $wallet,
+                requestedAmount: $amount,
+                fee: $fee,
+                remainingBalance: $afterBalance,
+            );
         });
     }
 

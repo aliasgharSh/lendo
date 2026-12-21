@@ -8,6 +8,7 @@ use App\Http\Requests\WithdrawRequest;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionCharge;
 use App\Http\Resources\WalletTransactionResource;
+use App\Http\Resources\WithdrawalResource;
 use App\Services\WalletService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -42,14 +43,14 @@ class WalletController extends Controller
 
     public function withdraw(WithdrawRequest $request, string $uuid): JsonResponse
     {
-        $wallet = $this->walletService->withdraw(
+        $result = $this->walletService->withdraw(
             merchant: $request->user(),
             uuid: $uuid,
             amount: (int) $request->validated('amount'),
             idempotencyKey: $request->header('Idempotency-Key'),
         );
 
-        return $this->successResponse('Withdrawal processed successfully.',new WalletResource($wallet));
+        return $this->successResponse('Withdrawal processed successfully.',new WithdrawalResource($result));
     }
 
     public function transactions(Request $request, string $uuid): JsonResponse
