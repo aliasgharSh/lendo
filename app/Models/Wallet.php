@@ -10,7 +10,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Wallet extends Model
 {
     use HasFactory;
-
+    protected $fillable = [
+        'customer_id',
+        'balance',
+    ];
     protected $casts = [
         'balance' => 'integer',
         'created_at' => 'datetime:Y/m/d H:i:s',

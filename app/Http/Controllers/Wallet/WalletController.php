@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\DepositRequest;
 use App\Http\Requests\WithdrawRequest;
 use App\Http\Resources\WalletResource;
+use App\Http\Resources\WalletTransactionCharge;
 use App\Http\Resources\WalletTransactionResource;
 use App\Services\WalletService;
 use App\Traits\ApiResponse;
@@ -48,7 +49,7 @@ class WalletController extends Controller
             idempotencyKey: $request->header('Idempotency-Key'),
         );
 
-        return $this->successResponse('Withdrawal processed successfully.', new WalletResource($wallet));
+        return $this->successResponse('Withdrawal processed successfully.',new WalletResource($wallet));
     }
 
     public function transactions(Request $request, string $uuid): JsonResponse

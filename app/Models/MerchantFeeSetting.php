@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class MerchantFeeSetting extends Model
 {
     protected $fillable = [
+        'merchant_id',
         'operation',
         'type',
         'value',

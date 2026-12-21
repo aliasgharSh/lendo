@@ -83,78 +83,73 @@ class WalletService
     }
 
     //-----------------------------------------------<withdraw>-----------------------------------------------
+    public function withdraw(Merchant $merchant,string $uuid,int $amount,string $idempotencyKey): Wallet
+    {
+        $this->assertPositiveAmount($amount);
 
-   public function withdraw(
-    Merchant $merchant,
-    string $uuid,
-    int $amount,
-    string $idempotencyKey
-): Wallet {
-    $this->assertPositiveAmount($amount);
+        $customer = $this->customerRepository->findByMerchantAndUuid($merchant, $uuid);
 
-    $customer = $this->customerRepository->findByMerchantAndUuid($merchant, $uuid);
-
-    return $this->walletRepository->transaction(function () use (
-        $merchant,
-        $customer,
-        $amount,
-        $idempotencyKey
-    ) {
-        $wallet = $this->walletRepository->findForCustomer($customer);
-
-        if ($wallet === null) {
-            throw new InsufficientBalanceException('Insufficient balance.');
-        }
-
-        $wallet = $this->walletRepository->lockForUpdate($wallet);
-
-        if ($this->idempotencyGuard->check(
-            $wallet,
-            $idempotencyKey,
+        return $this->walletRepository->transaction(function () use (
+            $merchant,
+            $customer,
             $amount,
-            TransactionType::WITHDRAWAL
-        )) {
-            return $wallet;
-        }
+            $idempotencyKey
+        ) {
+            $wallet = $this->walletRepository->findForCustomer($customer);
 
-        // تنظیم کارمزد مخصوص withdrawal همین merchant
-        $feeSetting = $merchant->activeFeeSettingFor(TransactionType::WITHDRAWAL);
+            if ($wallet === null) {
+                throw new InsufficientBalanceException('Insufficient balance.');
+            }
 
-        // مبلغ کل = مبلغ درخواستی + کارمزد
-        $totalAmount = $this->feeCalculator->calculator($feeSetting, $amount);
-        $fee = $totalAmount - $amount;
+            $wallet = $this->walletRepository->lockForUpdate($wallet);
 
-        $beforeBalance = $wallet->balance;
+            if ($this->idempotencyGuard->check(
+                $wallet,
+                $idempotencyKey,
+                $amount,
+                TransactionType::WITHDRAWAL
+            )) {
+                return $wallet;
+            }
 
-        if ($totalAmount > $beforeBalance) {
-            throw new InsufficientBalanceException('Insufficient balance.');
-        }
+            // تنظیم کارمزد مخصوص withdrawal همین merchant
+            $feeSetting = $merchant->activeFeeSettingFor(TransactionType::WITHDRAWAL);
 
-        $afterBalance = $beforeBalance - $totalAmount;
+            // مبلغ کل = مبلغ درخواستی + کارمزد
+            $totalAmount = $this->feeCalculator->calculator($feeSetting, $amount);
+            $fee = $totalAmount - $amount;
 
-        $this->walletRepository->updateBalance($wallet, $afterBalance);
+            $beforeBalance = $wallet->balance;
 
-        $transaction = $this->walletRepository->createTransaction(
-            wallet: $wallet,
-            type: TransactionType::WITHDRAWAL,
-            amount: $amount, // مبلغ درخواستی مشتری، بدون کارمزد
-            beforeBalance: $beforeBalance,
-            afterBalance: $afterBalance,
-            key: $idempotencyKey
-        );
+            if ($totalAmount > $beforeBalance) {
+                throw new InsufficientBalanceException('Insufficient balance.');
+            }
 
-        if ($fee > 0) {
-            $this->chargeRepository->create(
-                transaction: $transaction,
-                type: ChargeType::Fee,
-                amount: $fee,
-                feeSettingId: $feeSetting?->id
+            $afterBalance = $beforeBalance - $totalAmount;
+
+            $this->walletRepository->updateBalance($wallet, $afterBalance);
+
+            $transaction = $this->walletRepository->createTransaction(
+                wallet: $wallet,
+                type: TransactionType::WITHDRAWAL,
+                amount: $amount, // مبلغ درخواستی مشتری، بدون کارمزد
+                beforeBalance: $beforeBalance,
+                afterBalance: $afterBalance,
+                key: $idempotencyKey
             );
-        }
 
-        return $wallet;
-    });
-}
+            if ($fee > 0) {
+                $this->chargeRepository->create(
+                    transaction: $transaction,
+                    type: ChargeType::Fee,
+                    amount: $fee,
+                    feeSettingId: $feeSetting?->id
+                );
+            }
+
+            return $wallet;
+        });
+    }
 
     //-----------------------------------------------<transactions>-----------------------------------------------
 
