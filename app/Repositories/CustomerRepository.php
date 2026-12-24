@@ -11,4 +11,10 @@ class CustomerRepository
     {
         return $merchant->customers()->where('uuid', $uuid)->firstOrFail();
     }
+    public function firstOrCreateByMerchantAndUuid(Merchant $merchant,string $uuid): Customer
+    {
+        return $merchant->customers()->firstOrCreate([
+            'uuid' => $uuid,
+        ]);
+    }
 }

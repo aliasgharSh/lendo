@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Wallet;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DepositRequest;
+use App\Http\Requests\transferRequest;
 use App\Http\Requests\WithdrawRequest;
+use App\Http\Resources\TransferResource;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionResource;
 use App\Http\Resources\WithdrawalResource;
@@ -49,9 +51,21 @@ class WalletController extends Controller
             idempotencyKey: $request->header('Idempotency-Key'),
         );
 
-        return $this->successResponse('Withdrawal processed successfully.',new WithdrawalResource($result));
+        return $this->successResponse('Withdrawal processed successfully.', new WithdrawalResource($result));
     }
 
+    public function transfer(TransferRequest $request, string $uuid)
+    {
+        $result = $this->walletService->transfer(
+            merchant: $request->user(),
+            uuid: $uuid,
+            recipientUuid: $request->validated('recipient_uuid'),
+            amount: $request->validated('amount'),
+            idempotencyKey: $request->header('Idempotency-Key'),
+        );
+
+        return $this->successResponse('Transfer processed successfully.',new TransferResource($result));
+    }
     public function transactions(Request $request, string $uuid): JsonResponse
     {
         $transactions = $this->walletService->transactions(
@@ -67,6 +81,6 @@ class WalletController extends Controller
             );
         }
 
-        return $this->successResponse("A customer's transactions",WalletTransactionResource::collection($transactions));
+        return $this->successResponse("A customer's transactions", WalletTransactionResource::collection($transactions));
     }
 }

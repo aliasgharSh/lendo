@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\FeeType;
 use App\Models\MerchantFeeSetting;
 use App\Strategies\Fee\FixedFeeStrategy;
-use App\Strategies\Fee\FreeFeeStrategy;
 use App\Strategies\Fee\PercentageFeeStrategy;
 use InvalidArgumentException;
 

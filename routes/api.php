@@ -21,5 +21,6 @@ Route::middleware(["auth:sanctum", "ensure.customer"])->prefix("wallet")->contro
     Route::get("/{uuid}", "show")->name("show");
     Route::post("/{uuid}/deposits", "deposit")->name("deposit")->middleware('EnsureIdempotency');
     Route::post("/{uuid}/withdrawals", "withdraw")->name("withdraw")->middleware('EnsureIdempotency');
+    Route::post("/{uuid}/transfer", "transfer")->name("transfer")->middleware('EnsureIdempotency');
     Route::get("/{uuid}/transactions", "transactions")->name("transactions");
 });

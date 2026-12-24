@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\DTOs\TransferResult;
 use App\DTOs\WithdrawalResult;
 use App\Enums\ChargeType;
 use App\Enums\TransactionType;
@@ -172,7 +173,7 @@ class WalletService
 
     //-----------------------------------------------<transactions>-----------------------------------------------
 
-    public function transactions(Merchant $merchant,string $uuid,int $perPage = 15): LengthAwarePaginator
+    public function transactions(Merchant $merchant, string $uuid, int $perPage = 15): LengthAwarePaginator
     {
         $customer = $this->customerRepository->findByMerchantAndUuid($merchant, $uuid);
 
@@ -196,5 +197,139 @@ class WalletService
         if ($amount <= 0) {
             throw new InvalidAmountException('Amount must be greater than zero.');
         }
+    }
+
+    //-----------------------------------------------<transfer>-----------------------------------------------
+
+    public function transfer(Merchant $merchant,string $uuid,string $recipientUuid,int $amount,string $idempotencyKey): TransferResult
+    {
+
+        $this->assertPositiveAmount($amount);
+
+        if ($uuid === $recipientUuid) {
+            throw new \InvalidArgumentException('Cannot transfer to yourself.');
+        }
+
+        $sender = $this->customerRepository->findByMerchantAndUuid($merchant, $uuid);
+
+        return $this->walletRepository->transaction(function () use ($merchant,$sender,$recipientUuid,$amount,$idempotencyKey)
+        {
+            // Find or create recipient
+            $recipient = $this->customerRepository->firstOrCreateByMerchantAndUuid($merchant, $recipientUuid);
+
+            // Find sender wallet
+            $senderWallet = $this->walletRepository->findForCustomer($sender);
+
+            if ($senderWallet === null) {
+                throw new InsufficientBalanceException('Insufficient balance.');
+            }
+
+            // Create recipient wallet if it doesn't exist
+            $recipientWallet = $this->walletRepository->firstOrCreateForCustomer($recipient);
+
+            // Lock wallets in a consistent order
+            if ($senderWallet->id < $recipientWallet->id) {
+                $senderWallet = $this->walletRepository->lockForUpdate($senderWallet);
+                $recipientWallet = $this->walletRepository->lockForUpdate($recipientWallet);
+            } else {
+                $recipientWallet = $this->walletRepository->lockForUpdate($recipientWallet);
+                $senderWallet = $this->walletRepository->lockForUpdate($senderWallet);
+            }
+
+            // Check idempotency
+            if ($this->idempotencyGuard->check(
+                $senderWallet,
+                $idempotencyKey,
+                $amount,
+                TransactionType::TRANSFER_OUT
+            )) {
+                $previousTransaction = $this->walletRepository->findTransactionByIdempotencyKey($senderWallet, $idempotencyKey);
+
+                $recipientTransaction = $this->walletRepository->findTransactionByIdempotencyKey($recipientWallet, $idempotencyKey);
+
+                $previousFee = $previousTransaction->charges()->where('type', ChargeType::Fee)->sum('amount');
+
+                return new TransferResult(
+                    senderWallet: $senderWallet,
+                    recipientWallet: $recipientWallet,
+                    requestedAmount: (int) $previousTransaction->amount,
+                    fee: (int) $previousFee,
+                    senderRemainingBalance: (int) $previousTransaction->after_balance,
+                    recipientRemainingBalance: (int) $recipientTransaction->after_balance,
+                );
+            }
+
+            // Calculate transfer fee
+            $feeSetting = $merchant->activeFeeSettingFor(TransactionType::TRANSFER);
+
+            $totalAmount = $this->feeCalculator->calculator($feeSetting, $amount);
+
+            $fee = $totalAmount - $amount;
+
+            // Check sender balance
+            $senderBeforeBalance = $senderWallet->balance;
+
+            if ($totalAmount > $senderBeforeBalance) {
+                throw new InsufficientBalanceException('Insufficient balance.');
+            }
+
+            // Calculate balances
+            $senderAfterBalance = $senderBeforeBalance - $totalAmount;
+
+            $recipientBeforeBalance = $recipientWallet->balance;
+
+            $recipientAfterBalance = $recipientBeforeBalance + $amount;
+
+            // Update sender balance
+            $this->walletRepository->updateBalance(
+                $senderWallet,
+                $senderAfterBalance
+            );
+
+            // Update recipient balance
+            $this->walletRepository->updateBalance(
+                $recipientWallet,
+                $recipientAfterBalance
+            );
+
+            // Create sender transaction
+            $senderTransaction = $this->walletRepository->createTransaction(
+                wallet: $senderWallet,
+                type: TransactionType::TRANSFER_OUT,
+                amount: $amount,
+                beforeBalance: $senderBeforeBalance,
+                afterBalance: $senderAfterBalance,
+                key: $idempotencyKey
+            );
+
+            // Create recipient transaction
+            $recipientTransaction = $this->walletRepository->createTransaction(
+                wallet: $recipientWallet,
+                type: TransactionType::TRANSFER_IN,
+                amount: $amount,
+                beforeBalance: $recipientBeforeBalance,
+                afterBalance: $recipientAfterBalance,
+                key: $idempotencyKey
+            );
+
+            // Save transfer fee
+            if ($fee > 0) {
+                $this->chargeRepository->create(
+                    transaction: $senderTransaction,
+                    type: ChargeType::Fee,
+                    amount: $fee,
+                    feeSettingId: $feeSetting?->id
+                );
+            }
+
+            return new TransferResult(
+                senderWallet: $senderWallet,
+                recipientWallet: $recipientWallet,
+                requestedAmount: $amount,
+                fee: $fee,
+                senderRemainingBalance: $senderAfterBalance,
+                recipientRemainingBalance: $recipientAfterBalance,
+            );
+        });
     }
 }

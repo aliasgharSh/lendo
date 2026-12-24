@@ -30,8 +30,7 @@ class ConfigureMerchantFee extends Command
         $operation = TransactionType::from(
             $this->choice(
                 'Select operation:',
-                [TransactionType::WITHDRAWAL->value],
-                TransactionType::WITHDRAWAL->value
+                [TransactionType::WITHDRAWAL->value,TransactionType::TRANSFER->value],
             )
         );
 
