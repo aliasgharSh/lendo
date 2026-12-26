@@ -1,11 +1,12 @@
 <?php
 
+use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientBalanceException;
+use App\Exceptions\InvalidAmountException;
 use App\Exceptions\WalletException;
 use App\Http\Middleware\EnsureCustomerExistsOrCreate;
 use App\Http\Middleware\EnsureIdempotency;
 use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
@@ -25,23 +26,43 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function ($exceptions) {
 
-        $exceptions->render(function (
-            InsufficientBalanceException $e,
-            Request $request
-        ) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
-        });
+    $exceptions->render(function (
+        InsufficientBalanceException $e,
+        Request $request
+    ) {
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 422);
+    });
 
-        $exceptions->render(function (
-            WalletException $e,
-            Request $request
-        ) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 500);
-        });
-    })->create();
+    $exceptions->render(function (
+        IdempotencyConflictException $e,
+        Request $request
+    ) {
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 409);
+    });
+
+    $exceptions->render(function (
+        InvalidAmountException $e,
+        Request $request
+    ) {
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 422);
+    });
+
+    $exceptions->render(function (
+        WalletException $e,
+        Request $request
+    ) {
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 500);
+    });
+})->create();

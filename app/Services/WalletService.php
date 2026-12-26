@@ -15,6 +15,8 @@ use App\Repositories\WalletRepository;
 use App\Repositories\WalletTransactionChargeRepository;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as PaginationLengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
+
 
 class WalletService
 {
@@ -201,19 +203,20 @@ class WalletService
 
     //-----------------------------------------------<transfer>-----------------------------------------------
 
-    public function transfer(Merchant $merchant,string $uuid,string $recipientUuid,int $amount,string $idempotencyKey): TransferResult
+    public function transfer(Merchant $merchant, string $uuid, string $recipientUuid, int $amount, string $idempotencyKey): TransferResult
     {
 
         $this->assertPositiveAmount($amount);
 
         if ($uuid === $recipientUuid) {
-            throw new \InvalidArgumentException('Cannot transfer to yourself.');
+            throw ValidationException::withMessages([
+                'recipient_uuid' => 'You cannot transfer money to yourself.',
+            ]);
         }
 
         $sender = $this->customerRepository->findByMerchantAndUuid($merchant, $uuid);
 
-        return $this->walletRepository->transaction(function () use ($merchant,$sender,$recipientUuid,$amount,$idempotencyKey)
-        {
+        return $this->walletRepository->transaction(function () use ($merchant, $sender, $recipientUuid, $amount, $idempotencyKey) {
             // Find or create recipient
             $recipient = $this->customerRepository->firstOrCreateByMerchantAndUuid($merchant, $recipientUuid);
 
