@@ -1710,6 +1710,7 @@ class WalletControllerTest extends TestCase
         $response->assertJsonPath('data.1.amount', 111);
     }
     //<--------------------------------------------transfer-------------------------------------------->
+    //1:When everything is already all set.
     public function test_merchant_can_transfer_money_between_customers(): void
     {
         // Arrange
@@ -1785,6 +1786,7 @@ class WalletControllerTest extends TestCase
         ]);
     }
 
+    //2:When the recipient has neither the item itself nor the voltage for it.
     public function test_transfer_creates_recipient_customer_and_wallet(): void
     {
         // Arrange
@@ -1838,6 +1840,8 @@ class WalletControllerTest extends TestCase
             'balance' => 50000,
         ]);
     }
+
+    //3:When there is a fixed fee
     public function test_transfer_with_fixed_fee_deducts_amount_plus_fee(): void
     {
         // Arrange
@@ -1914,6 +1918,8 @@ class WalletControllerTest extends TestCase
             'fee_setting_id' => $feeSetting->id,
         ]);
     }
+
+    //4:When the fee is a percentage
     public function test_transfer_with_percentage_fee_deducts_amount_plus_fee(): void
     {
         // Arrange
@@ -1990,6 +1996,8 @@ class WalletControllerTest extends TestCase
             'fee_setting_id' => $feeSetting->id,
         ]);
     }
+
+    //5:
     public function test_merchant_cannot_transfer_to_same_customer(): void
     {
         $merchant = Merchant::factory()->create();
@@ -2015,6 +2023,8 @@ class WalletControllerTest extends TestCase
 
         $response->assertUnprocessable();
     }
+
+    //6:
     public function test_transfer_fails_when_balance_is_insufficient(): void
     {
         $merchant = Merchant::factory()->create();
@@ -2066,6 +2076,8 @@ class WalletControllerTest extends TestCase
             'balance' => 5000,
         ]);
     }
+
+    //7:
     public function test_duplicate_transfer_request_does_not_transfer_twice(): void
     {
         $merchant = Merchant::factory()->create();
@@ -2121,5 +2133,43 @@ class WalletControllerTest extends TestCase
         ]);
 
         $this->assertDatabaseCount('wallet_transactions', 2);
+    }
+
+    public function test_merchant_cannot_transfer_from_another_merchants_customer_wallet(): void
+    {
+        // Arrange
+        $merchantX = Merchant::factory()->create();
+        $merchantY = Merchant::factory()->create();
+
+        $senderUuid = '11111111-1111-4111-8111-111111111111';
+        $recipientUuid = '550e8400-e29b-41d4-a716-446655440000';
+
+        $customerX = Customer::factory()->create([
+            'merchant_id' => $merchantX->id,
+            'uuid' => $senderUuid,
+        ]);
+
+        $walletX = Wallet::factory()->create([
+            'customer_id' => $customerX->id,
+            'balance' => 10000,
+        ]);
+
+        // Act
+        $response = $this->actingAs($merchantY, 'sanctum')
+            ->postJson(
+                route('transfer', ['uuid' => $senderUuid]),
+                ['recipient_uuid' => $recipientUuid, 'amount' => 5000],
+                ['Idempotency-Key' => (string) Str::uuid()]
+            );
+
+        // Assert
+        $response->assertStatus(422);
+
+        $this->assertDatabaseHas('wallets', ['id' => $walletX->id, 'balance' => 10000]);
+        $this->assertDatabaseCount('wallet_transactions', 0);
+        $this->assertDatabaseMissing('customers', [
+            'merchant_id' => $merchantY->id,
+            'uuid' => $recipientUuid,
+        ]);
     }
 }
