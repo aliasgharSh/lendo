@@ -13,12 +13,10 @@ return new class extends Migration
     {
         Schema::create('wallet_transaction_charges', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('wallet_transaction_id')->constrained('wallet_transactions');
-            $table->string('type', 20)->default('fee');
-            $table->foreignId('fee_setting_id')->nullable()->constrained('merchant_fee_settings');
+            $table->foreignId('wallet_transaction_id')->unique()->constrained('wallet_transactions');
+            $table->foreignId('fee_setting_id')->constrained('merchant_fee_settings');
             $table->unsignedBigInteger('amount');
             $table->timestamp('created_at')->useCurrent();
-            $table->unique(['wallet_transaction_id', 'type']);
         });
     }
 

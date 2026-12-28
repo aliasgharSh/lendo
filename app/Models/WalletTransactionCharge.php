@@ -17,7 +17,6 @@ class WalletTransactionCharge extends Model
     ];
 
     protected $casts = [
-        'type' => ChargeType::class,
         'amount' => 'integer',
         'created_at' => 'datetime:Y/m/d H:i:s',
     ];

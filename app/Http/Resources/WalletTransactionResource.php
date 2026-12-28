@@ -18,9 +18,7 @@ class WalletTransactionResource extends JsonResource
         return [
             "type" => $this->type,
             "amount" => $this->amount,
-            'fee' => $this->charges
-                ->where('type', ChargeType::Fee)
-                ->sum('amount'),
+            'fee' => $this->charge?->amount ?? 0,
             "before_balance" => $this->before_balance,
             "after_balance" => $this->after_balance,
             "created_at" => $this->created_at->format('Y/m/d H:i:s'),

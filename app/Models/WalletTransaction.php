@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class WalletTransaction extends Model
 {
@@ -35,8 +36,8 @@ class WalletTransaction extends Model
         return $this->belongsTo(Wallet::class);
     }
 
-    public function charges(): HasMany
+    public function charge(): HasOne
     {
-        return $this->hasMany(WalletTransactionCharge::class);
+        return $this->hasOne(WalletTransactionCharge::class);
     }
 }

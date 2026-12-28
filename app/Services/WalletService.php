@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\DTOs\TransferResult;
 use App\DTOs\WithdrawalResult;
-use App\Enums\ChargeType;
 use App\Enums\TransactionType;
 use App\Exceptions\InsufficientBalanceException;
 use App\Exceptions\InvalidAmountException;
@@ -117,9 +116,7 @@ class WalletService
                 $previousTransaction = $this->walletRepository
                     ->findTransactionByIdempotencyKey($wallet, $idempotencyKey);
 
-                $previousFee = $previousTransaction->charges()
-                    ->where('type', ChargeType::Fee)
-                    ->sum('amount');
+                $previousFee = $previousTransaction->charge?->amount ?? 0;
 
                 return new WithdrawalResult(
                     wallet: $wallet,
@@ -158,9 +155,8 @@ class WalletService
             if ($fee > 0) {
                 $this->chargeRepository->create(
                     transaction: $transaction,
-                    type: ChargeType::Fee,
                     amount: $fee,
-                    feeSettingId: $feeSetting?->id
+                    feeSettingId: $feeSetting->id
                 );
             }
 
@@ -250,8 +246,8 @@ class WalletService
 
                 $recipientTransaction = $this->walletRepository->findTransactionByIdempotencyKey($recipientWallet, $idempotencyKey);
 
-                $previousFee = $previousTransaction->charges()->where('type', ChargeType::Fee)->sum('amount');
-
+                $previousFee = $previousTransaction->charge?->amount ?? 0;
+                
                 return new TransferResult(
                     senderWallet: $senderWallet,
                     recipientWallet: $recipientWallet,
@@ -319,9 +315,8 @@ class WalletService
             if ($fee > 0) {
                 $this->chargeRepository->create(
                     transaction: $senderTransaction,
-                    type: ChargeType::Fee,
                     amount: $fee,
-                    feeSettingId: $feeSetting?->id
+                    feeSettingId: $feeSetting->id
                 );
             }
 

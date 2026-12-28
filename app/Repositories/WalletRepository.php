@@ -55,7 +55,7 @@ class WalletRepository
 
     public function paginateTransactions(Wallet $wallet,int $perPage = 15): LengthAwarePaginator {
         return $wallet->transactions()
-            ->with('charges')
+            ->with('charge')
             ->latest()
             ->paginate($perPage);
     }
